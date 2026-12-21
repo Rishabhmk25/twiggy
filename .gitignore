@@ -1,0 +1,15 @@
+.venv/
+twiggy.db
+twiggy.db-journal
+twiggy.db-shm
+twiggy.db-wal
+.env
+node_modules/
+frontend/dist/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.zip

@@ -1,0 +1,39 @@
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+
+from backend.app.api.auth import router as auth_router
+from backend.app.api.search import router as search_router
+from backend.app.config import settings
+from backend.app.db import SessionLocal, init_db
+from backend.app.models import Restaurant
+from backend.app.seed import seed_database
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
+    init_db()
+    if settings.auto_seed_on_startup:
+        with SessionLocal() as session:
+            if session.query(Restaurant.id).first() is None:
+                seed_database(session, settings.dataset_dir)
+    yield
+
+
+app = FastAPI(title="Twiggy Genie API", version="0.1.0", lifespan=lifespan)
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+app.include_router(auth_router)
+app.include_router(search_router)
+
+_frontend_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+if _frontend_dist.is_dir():
+    app.mount("/", StaticFiles(directory=str(_frontend_dist), html=True), name="frontend")
