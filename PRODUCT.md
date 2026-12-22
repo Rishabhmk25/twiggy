@@ -43,6 +43,7 @@ All business and safety rules live once in a shared commerce service called iden
 - **Explicit non-goals / boundaries:**
   - Mock/simulated checkout only — no real payment processing, real restaurants, or live GPS driver maps.
   - External MCP clients can call `preview_order` and `place_order` directly; the server cannot cryptographically prove an outside assistant asked its human user before placing.
+  - Allergen checks rely on Twiggy's listed allergen metadata (`twiggy_genie_v1` has no ingredient lists or `"unknown"` marker; 875/3,000 dishes have `allergens: []`, treated as "no declared allergens" rather than certified allergen-free).
 - **Undecided / pending items:**
   - Production hosting provider and Neon Postgres `DATABASE_URL` deployment not yet live.
   - Live LLM eval results (`--mode llm`) not yet run (awaiting API key in `.env`).

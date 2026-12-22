@@ -341,6 +341,10 @@ export default function CartDrawer({
                   Edit cart (re-preview required)
                 </button>
               </div>
+              <p className="cart-safety-caption">
+                Allergen checks use Twiggy&apos;s listed allergen data; dishes with
+                empty allergen lists are not verified allergen-free.
+              </p>
             </section>
           )}
 

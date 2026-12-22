@@ -67,9 +67,12 @@ def seed_database(session: Session, dataset_dir: str | Path | None = None) -> di
 
     existing_dishes = {d.id: d for d in session.query(Dish).all()}
     dishes_inserted = 0
+    empty_allergen_dishes = 0
     for row in dishes_data:
         did = row["id"]
         allergens = _normalize_allergens(row.get("allergens"))
+        if not allergens:
+            empty_allergen_dishes += 1
         obj = existing_dishes.get(did)
         if obj is None:
             session.add(
@@ -105,6 +108,7 @@ def seed_database(session: Session, dataset_dir: str | Path | None = None) -> di
         "dishes_total": session.query(Dish).count(),
         "restaurants_inserted": restaurants_inserted,
         "dishes_inserted": dishes_inserted,
+        "empty_allergen_dishes": empty_allergen_dishes,
     }
 
 
@@ -116,7 +120,8 @@ def main() -> None:
         f"Seed complete: {counts['restaurants_total']} restaurants "
         f"({counts['restaurants_inserted']} inserted), "
         f"{counts['dishes_total']} dishes "
-        f"({counts['dishes_inserted']} inserted)."
+        f"({counts['dishes_inserted']} inserted), "
+        f"{counts['empty_allergen_dishes']} dishes with empty allergen lists."
     )
 
 

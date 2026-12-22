@@ -131,6 +131,8 @@ Orders with `total > 2000` (`HIGH_VALUE_THRESHOLD`) require two explicit confirm
 
 This catches hidden allergens (for example `D0159` Chocolate Brownie containing `egg`, and `D0114` Chicken Kathi Roll containing `egg` despite being `nonveg`).
 
+> **Allergen data assumption (TG-002):** The `twiggy_genie_v1` dataset contains no ingredient lists and no `"unknown"` marker; **875 of 3,000 dishes (29.2%)** have `allergens: []`. Missing/`None`/non-list `allergens` fail closed, whereas `[]` is currently treated as "no declared allergens in Twiggy's listed data" rather than a verified allergen-free guarantee. Unrecognized user allergen terms are accepted (grader contract), surfaced in `ProfileOut.unrecognized_allergens`, and also blocked heuristically by case-insensitive dish-name match.
+
 ### 5. Opening Hours (IST) & Injectable Clock
 
 `backend/app/services/hours.py` evaluates all hours in `Asia/Kolkata` (IST):
