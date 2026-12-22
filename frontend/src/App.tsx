@@ -136,6 +136,12 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [actionNotice]);
 
+  useEffect(() => {
+    if (!actionError) return;
+    const t = window.setTimeout(() => setActionError(null), 6000);
+    return () => window.clearTimeout(t);
+  }, [actionError]);
+
   // Health polling
   useEffect(() => {
     let active = true;
@@ -626,6 +632,7 @@ export default function App() {
         activeView={activeView}
         onSelectView={(v) => {
           setActiveView(v);
+          clearFeedback();
           if (v === "orders") void refreshOrders();
         }}
         onNewConversation={() => void handleClearHistory()}
