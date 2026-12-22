@@ -31,6 +31,12 @@ function getDietMarkMeta(vegType: string): { label: string; className: string } 
 
 function DietMark({ vegType }: { vegType: string }) {
   const meta = getDietMarkMeta(vegType);
+  const isNonVeg = vegType === "nonveg" || vegType === "non_veg";
+  const color = isNonVeg
+    ? "var(--err)"
+    : vegType === "egg"
+      ? "#b45309"
+      : "var(--ok)";
   return (
     <span
       className={`diet-mark ${meta.className}`}
@@ -38,7 +44,23 @@ function DietMark({ vegType }: { vegType: string }) {
       aria-label={meta.label}
       title={meta.label}
     >
-      <span className="diet-mark-dot" aria-hidden="true" />
+      <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true">
+        <rect
+          x="1"
+          y="1"
+          width="12"
+          height="12"
+          rx="2"
+          fill="#fff"
+          stroke={color}
+          strokeWidth="1.5"
+        />
+        {isNonVeg ? (
+          <polygon points="7,3.5 10.5,10 3.5,10" fill={color} />
+        ) : (
+          <circle cx="7" cy="7" r="3" fill={color} />
+        )}
+      </svg>
     </span>
   );
 }
