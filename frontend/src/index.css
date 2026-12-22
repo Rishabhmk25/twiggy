@@ -1142,6 +1142,29 @@ code {
   padding: 2rem 1rem;
 }
 
+.welcome-eye-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1.15rem;
+}
+
+.genie-eye-tracker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  filter: drop-shadow(0 6px 14px rgba(26, 22, 20, 0.14));
+  transition: transform 0.2s ease;
+}
+
+.genie-eye-tracker.is-thinking {
+  transform: scale(0.97);
+}
+
+.genie-eyes-group {
+  transition: transform 0.08s ease-out;
+}
+
 .welcome-plate {
   display: inline-flex;
   align-items: center;

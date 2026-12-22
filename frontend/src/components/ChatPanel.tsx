@@ -9,6 +9,7 @@ import {
 import { addCartItem, formatINR } from "../api";
 import type { ChatMessage, ToolTrace } from "../types";
 import DietMark, { SpiceMeter } from "./DietMark";
+import GenieEyeTracker from "./GenieEyeTracker";
 
 const STARTER_PROMPTS = [
   "Something spicy under ₹300.",
@@ -466,6 +467,7 @@ export default function ChatPanel({
     <section className="chat-workspace" aria-label="Twiggy Genie chat">
       <div className="chat-topbar">
         <div className="chat-topbar-left">
+          <GenieEyeTracker size={30} thinking={streaming} variant="espresso" />
           <span className="chat-topbar-title">Genie</span>
           <span className={`chat-live-pill ${streaming ? "is-streaming" : ""}`}>
             <span className="chat-live-dot" aria-hidden="true" />
@@ -515,6 +517,9 @@ export default function ChatPanel({
       >
         {messages.length === 0 ? (
           <div className="welcome-stage">
+            <div className="welcome-eye-wrap">
+              <GenieEyeTracker size={76} thinking={streaming} variant="espresso" />
+            </div>
             <div className="welcome-plate" aria-hidden="true">
               <span>{city}</span>
               <span className="welcome-plate-dot">·</span>
