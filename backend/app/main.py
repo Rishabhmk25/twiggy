@@ -30,6 +30,24 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
 app = FastAPI(title="Twiggy Genie API", version="0.1.0", lifespan=lifespan)
 
 
+class _MCPTrailingSlashRewriteMiddleware:
+    """Route bare /mcp identically to /mcp/ without issuing HTTP redirects."""
+
+    def __init__(self, asgi_app):
+        self._app = asgi_app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") == "http" and scope.get("path") == "/mcp":
+            scope = dict(scope)
+            scope["path"] = "/mcp/"
+            if scope.get("raw_path") == b"/mcp":
+                scope["raw_path"] = b"/mcp/"
+        await self._app(scope, receive, send)
+
+
+app.add_middleware(_MCPTrailingSlashRewriteMiddleware)
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}

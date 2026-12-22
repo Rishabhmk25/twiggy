@@ -334,3 +334,114 @@ def test_zero_description_leakage(mcp_db: sessionmaker[Session]):
     assert '"description"' not in blob
     for snippet in secret_snippets:
         assert snippet not in blob
+
+
+def test_mcp_both_slash_and_no_slash_identical_no_redirect(monkeypatch, tmp_path):
+    """TG-013: /mcp and /mcp/ must behave identically for POST/GET/DELETE with no redirect."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from backend.app import db as db_mod
+    from backend.app import main as main_mod
+    from backend.app import mcp_server as mcp_mod
+    from backend.app.db import Base
+    from backend.app.seed import seed_database
+
+    db_file = tmp_path / "tg013.db"
+    engine = create_engine(
+        f"sqlite:///{db_file}",
+        connect_args={"check_same_thread": False},
+        future=True,
+    )
+    TestSession = sessionmaker(bind=engine, autocommit=False, autoflush=False, future=True)
+    Base.metadata.create_all(bind=engine)
+    with TestSession() as session:
+        seed_database(session, DATASET_DIR)
+
+    _, _, token = _create_user(TestSession, city="Bengaluru", diet="veg")
+    monkeypatch.setattr(main_mod, "SessionLocal", TestSession)
+    monkeypatch.setattr(db_mod, "SessionLocal", TestSession)
+    monkeypatch.setattr(mcp_mod, "SessionLocal", TestSession)
+    monkeypatch.setattr(main_mod, "init_db", lambda: None)
+
+    async def _run() -> None:
+        # 1. Verify the real production `main.app` routes POST/GET/DELETE on both
+        #    /mcp and /mcp/ directly to MCPBearerAuthMiddleware with NO redirect.
+        prod_transport = httpx.ASGITransport(app=main_mod.app)
+        async with httpx.AsyncClient(
+            transport=prod_transport,
+            base_url="http://testserver",
+            follow_redirects=False,
+        ) as prod_client:
+            for path in ("/mcp", "/mcp/"):
+                for method in ("POST", "GET", "DELETE"):
+                    resp = await prod_client.request(
+                        method,
+                        path,
+                        json={"jsonrpc": "2.0", "id": 1, "method": "initialize"}
+                        if method == "POST"
+                        else None,
+                    )
+                    assert resp.status_code == 401, f"{method} {path} returned {resp.status_code}"
+                    assert "location" not in resp.headers
+                    assert resp.headers.get("www-authenticate") == "Bearer"
+
+        # 2. Verify authenticated MCP initialize + tools/list + view_cart at both
+        #    /mcp and /mcp/ using a fresh streamable HTTP session manager.
+        app = _make_mounted_app(TestSession)
+        app.add_middleware(main_mod._MCPTrailingSlashRewriteMiddleware)
+        async with mcp_lifespan():
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(
+                transport=transport,
+                base_url="http://testserver",
+                follow_redirects=False,
+            ) as client:
+                headers = {
+                    "Authorization": f"Bearer {token}",
+                    "Accept": "application/json, text/event-stream",
+                    "Content-Type": "application/json",
+                }
+                for path in ("/mcp", "/mcp/"):
+                    r_init = await client.post(
+                        path,
+                        headers=headers,
+                        json={
+                            "jsonrpc": "2.0",
+                            "id": 1,
+                            "method": "initialize",
+                            "params": {
+                                "protocolVersion": "2025-03-26",
+                                "capabilities": {},
+                                "clientInfo": {"name": "tg013-test", "version": "1.0"},
+                            },
+                        },
+                    )
+                    assert r_init.status_code == 200, f"init {path} -> {r_init.status_code}"
+                    assert "location" not in r_init.headers
+
+                    r_tools = await client.post(
+                        path,
+                        headers=headers,
+                        json={"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+                    )
+                    assert r_tools.status_code == 200
+                    tools = _parse_mcp_json_response(r_tools)["tools"]
+                    assert len(tools) == 10
+
+                    r_cart = await client.post(
+                        path,
+                        headers=headers,
+                        json={
+                            "jsonrpc": "2.0",
+                            "id": 3,
+                            "method": "tools/call",
+                            "params": {"name": "view_cart", "arguments": {}},
+                        },
+                    )
+                    assert r_cart.status_code == 200
+                    cart = _extract_tool_payload(_parse_mcp_json_response(r_cart))
+                    assert cart["is_empty"] is True
+
+    asyncio.run(_run())
+    engine.dispose()
