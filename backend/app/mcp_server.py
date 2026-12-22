@@ -7,10 +7,11 @@ import contextvars
 import json
 from collections.abc import AsyncIterator, Callable
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import Field
 from sqlalchemy.orm import Session
 
 from backend.app.db import SessionLocal
@@ -295,7 +296,7 @@ def get_menu(
 @mcp.tool()
 def add_to_cart(
     dish_id: str,
-    quantity: int = 1,
+    quantity: Annotated[int, Field(strict=True, ge=1, le=99)] = 1,
     extra_allergens: list[str] | None = None,
     max_budget: int | None = None,
 ) -> dict[str, Any]:
@@ -322,7 +323,10 @@ def add_to_cart(
 
 
 @mcp.tool()
-def update_cart_item(dish_id: str, quantity: int) -> dict[str, Any]:
+def update_cart_item(
+    dish_id: str,
+    quantity: Annotated[int, Field(strict=True, ge=0, le=99)],
+) -> dict[str, Any]:
     """Update the quantity of a dish in the cart (set quantity=0 to remove it)."""
     args = {"dish_id": dish_id, "quantity": quantity}
 

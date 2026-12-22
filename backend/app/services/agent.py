@@ -137,7 +137,7 @@ AGENT_TOOLS: list[dict[str, Any]] = [
                 "type": "object",
                 "properties": {
                     "dish_id": {"type": "string", "description": "Dish ID (e.g. D0001)."},
-                    "quantity": {"type": "integer", "minimum": 1, "description": "Quantity to add."},
+                    "quantity": {"type": "integer", "minimum": 1, "maximum": 99, "description": "Quantity to add (1-99)."},
                     "extra_allergens": {
                         "type": "array",
                         "items": {"type": "string"},
@@ -163,7 +163,7 @@ AGENT_TOOLS: list[dict[str, Any]] = [
                 "type": "object",
                 "properties": {
                     "dish_id": {"type": "string", "description": "Dish ID currently in the cart."},
-                    "quantity": {"type": "integer", "minimum": 0, "description": "New quantity (0 removes item)."},
+                    "quantity": {"type": "integer", "minimum": 0, "maximum": 99, "description": "New quantity (0 removes item, 1-99 updates it)."},
                 },
                 "required": ["dish_id", "quantity"],
                 "additionalProperties": False,
@@ -457,6 +457,25 @@ def _error_dict(exc: CommerceError) -> dict[str, Any]:
     }
 
 
+def _parse_agent_quantity(raw: Any, *, allow_zero: bool) -> int:
+    """Strictly parse agent quantity (allows numeric integer strings), enforcing 1..99 (or 0..99)."""
+    min_val = 0 if allow_zero else 1
+    if isinstance(raw, bool) or raw is None:
+        raise ValueError(f"quantity must be an integer between {min_val} and 99.")
+    if isinstance(raw, int):
+        val = raw
+    elif isinstance(raw, str):
+        s = raw.strip()
+        if not re.fullmatch(r"-?\d+", s):
+            raise ValueError(f"quantity must be an integer between {min_val} and 99.")
+        val = int(s)
+    else:
+        raise ValueError(f"quantity must be an integer between {min_val} and 99.")
+    if val < min_val or val > commerce.MAX_ITEM_QUANTITY:
+        raise ValueError(f"quantity must be between {min_val} and {commerce.MAX_ITEM_QUANTITY}.")
+    return val
+
+
 def _execute_tool(
     db: Session,
     profile: Profile,
@@ -522,22 +541,24 @@ def _execute_tool(
             return menu
 
         if name == "add_to_cart":
+            qty = _parse_agent_quantity(args.get("quantity", 1), allow_zero=False)
             return commerce.add_to_cart(
                 db,
                 profile,
                 args["dish_id"],
-                int(args.get("quantity", 1)),
+                qty,
                 extra_allergens=args.get("extra_allergens"),
                 max_budget=args.get("max_budget"),
                 now=now,
             )
 
         if name == "update_cart_item":
+            qty = _parse_agent_quantity(args["quantity"], allow_zero=True)
             return commerce.update_cart_item(
                 db,
                 profile,
                 args["dish_id"],
-                int(args["quantity"]),
+                qty,
                 now=now,
             )
 

@@ -1,8 +1,10 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
+import uuid
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.app.api.auth import router as auth_router
@@ -46,6 +48,20 @@ class _MCPTrailingSlashRewriteMiddleware:
 
 
 app.add_middleware(_MCPTrailingSlashRewriteMiddleware)
+
+
+@app.exception_handler(Exception)
+async def _unhandled_exception_handler(_request: Request, _exc: Exception) -> JSONResponse:
+    correlation_id = str(uuid.uuid4())
+    return JSONResponse(
+        status_code=500,
+        content={
+            "error": True,
+            "code": "INTERNAL_ERROR",
+            "message": "An unexpected error occurred.",
+            "correlation_id": correlation_id,
+        },
+    )
 
 
 @app.get("/health")

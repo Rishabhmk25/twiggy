@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -47,13 +47,13 @@ def _require_profile(db: Session, user: User) -> Profile:
 
 class AddCartItemRequest(BaseModel):
     dish_id: str = Field(min_length=1)
-    quantity: int = 1
+    quantity: Annotated[int, Field(strict=True, ge=1, le=99)] = 1
     extra_allergens: list[str] | None = None
     max_budget: int | None = None
 
 
 class UpdateCartItemRequest(BaseModel):
-    quantity: int
+    quantity: Annotated[int, Field(strict=True, ge=0, le=99)]
 
 
 class PlaceOrderRequest(BaseModel):

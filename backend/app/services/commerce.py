@@ -16,6 +16,7 @@ from backend.app.services.hours import get_now, is_restaurant_open
 from backend.app.services.search import _normalize_allergens, is_dish_safe_for_user, sanitize_dish_name
 
 HIGH_VALUE_THRESHOLD = 2000
+MAX_ITEM_QUANTITY = 99
 PREVIEW_TTL_MINUTES = 10
 
 
@@ -157,6 +158,12 @@ def _validate_positive_int(value: Any, field_name: str) -> int:
             message=f"{field_name} must be a positive integer.",
             status_code=400,
         )
+    if field_name == "quantity" and value > MAX_ITEM_QUANTITY:
+        raise CommerceError(
+            code="INVALID_QUANTITY",
+            message=f"quantity must be between 1 and {MAX_ITEM_QUANTITY}.",
+            status_code=400,
+        )
     return value
 
 
@@ -165,6 +172,12 @@ def _validate_non_negative_int(value: Any, field_name: str) -> int:
         raise CommerceError(
             code="INVALID_QUANTITY" if field_name == "quantity" else "INVALID_VALUE",
             message=f"{field_name} must be a non-negative integer.",
+            status_code=400,
+        )
+    if field_name == "quantity" and value > MAX_ITEM_QUANTITY:
+        raise CommerceError(
+            code="INVALID_QUANTITY",
+            message=f"quantity must be between 0 and {MAX_ITEM_QUANTITY}.",
             status_code=400,
         )
     return value
@@ -415,7 +428,14 @@ def add_to_cart(
     cart.extra_allergens = _persistable_extra_allergens(profile, cart, extra_allergens)
 
     if existing_item is not None:
-        existing_item.quantity = int(existing_item.quantity) + qty
+        new_qty = int(existing_item.quantity) + qty
+        if new_qty > MAX_ITEM_QUANTITY:
+            raise CommerceError(
+                code="INVALID_QUANTITY",
+                message=f"Total quantity for this dish cannot exceed {MAX_ITEM_QUANTITY}.",
+                status_code=400,
+            )
+        existing_item.quantity = new_qty
     else:
         db.add(CartItem(cart_id=cart.id, dish_id=dish.id, quantity=qty))
 
