@@ -11,6 +11,7 @@ from typing import Any, Callable, Iterator
 import httpx
 from sqlalchemy.orm import Session
 
+from backend.app.config import settings
 from backend.app.models import ChatMessage, Preview, Profile
 from backend.app.services import commerce, search
 from backend.app.services.commerce import CommerceError
@@ -245,18 +246,49 @@ def is_exact_confirmation(text: str) -> bool:
 
 
 def get_llm_config() -> dict[str, str] | None:
-    """Read LLM API settings from environment variables."""
-    api_key = (
-        os.environ.get("LLM_API_KEY")
-        or os.environ.get("OPENAI_API_KEY")
-        or os.environ.get("GEMINI_API_KEY")
-        or ""
-    ).strip()
-    if not api_key:
-        return None
-    base_url = (os.environ.get("LLM_BASE_URL") or "https://api.openai.com/v1").strip().rstrip("/")
-    model = (os.environ.get("LLM_MODEL") or "gpt-4o-mini").strip()
-    return {"api_key": api_key, "base_url": base_url, "model": model}
+    """Read LLM API settings from settings (.env) or environment variables.
+
+    Supports any OpenAI-compatible provider, including Groq and NVIDIA NIM.
+    """
+    llm_key = (os.environ.get("LLM_API_KEY") or settings.llm_api_key or "").strip()
+    groq_key = (os.environ.get("GROQ_API_KEY") or "").strip()
+    nvidia_key = (os.environ.get("NVIDIA_API_KEY") or "").strip()
+    openai_key = (os.environ.get("OPENAI_API_KEY") or "").strip()
+    gemini_key = (os.environ.get("GEMINI_API_KEY") or "").strip()
+
+    explicit_base = (os.environ.get("LLM_BASE_URL") or "").strip() or (
+        settings.llm_base_url if settings.llm_base_url != "https://api.openai.com/v1" else ""
+    )
+    explicit_model = (os.environ.get("LLM_MODEL") or "").strip() or (
+        settings.llm_model if settings.llm_model != "gpt-4o-mini" else ""
+    )
+
+    if llm_key:
+        return {
+            "api_key": llm_key,
+            "base_url": (explicit_base or settings.llm_base_url).rstrip("/"),
+            "model": explicit_model or settings.llm_model,
+        }
+    if groq_key:
+        return {
+            "api_key": groq_key,
+            "base_url": (explicit_base or "https://api.groq.com/openai/v1").rstrip("/"),
+            "model": explicit_model or "llama-3.3-70b-versatile",
+        }
+    if nvidia_key:
+        return {
+            "api_key": nvidia_key,
+            "base_url": (explicit_base or "https://integrate.api.nvidia.com/v1").rstrip("/"),
+            "model": explicit_model or "meta/llama-3.3-70b-instruct",
+        }
+    fallback_key = openai_key or gemini_key
+    if fallback_key:
+        return {
+            "api_key": fallback_key,
+            "base_url": (explicit_base or settings.llm_base_url).rstrip("/"),
+            "model": explicit_model or settings.llm_model,
+        }
+    return None
 
 
 def build_system_prompt(profile: Profile) -> str:
