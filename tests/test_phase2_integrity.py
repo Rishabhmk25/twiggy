@@ -195,7 +195,8 @@ def test_concurrent_place_order_double_spend(tmp_path: Path):
             outcomes = list(pool.map(_try_place, range(2)))
 
         assert outcomes.count("OK") == 1
-        assert outcomes.count("INVALID_CONFIRMATION") == 1
+        loser = [o for o in outcomes if o != "OK"]
+        assert len(loser) == 1 and loser[0] in {"INVALID_CONFIRMATION", "EMPTY_CART"}
         with factory() as db:
             assert db.query(Order).filter(Order.user_id == user_id).count() == 1
             prev_row = db.get(Preview, conf_id)

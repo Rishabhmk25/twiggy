@@ -6,6 +6,7 @@ import json
 import os
 import re
 import time
+import uuid
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterator
 
@@ -15,6 +16,7 @@ from sqlalchemy.orm import Session
 from backend.app.config import settings
 from backend.app.models import ChatMessage, Preview, Profile
 from backend.app.services import commerce, search
+from backend.app.services.audit_log import log_event
 from backend.app.services.commerce import CommerceError
 from backend.app.services.hours import get_now
 from backend.app.services.llm_scheduler import (
@@ -581,8 +583,8 @@ def _execute_tool(
 
     except CommerceError as exc:
         return _error_dict(exc)
-    except (KeyError, TypeError, ValueError) as exc:
-        return {"error": "INVALID_ARGUMENTS", "message": str(exc)}
+    except (KeyError, TypeError, ValueError):
+        return {"error": "INVALID_ARGUMENTS", "message": "Invalid tool arguments."}
 
     return {"error": "TOOL_NOT_ALLOWED", "message": f"Tool '{name}' is not available."}
 
@@ -613,6 +615,12 @@ def _call_openai_compatible(
         resp = active_scheduler.execute(
             lambda: client.post(url, json=payload, headers=headers),
             deadline=deadline,
+            on_status=lambda status_code, attempt: log_event(
+                "llm_response",
+                model=config.get("model"),
+                status_code=status_code,
+                attempt=attempt,
+            ),
         )
         return resp.json()
 
@@ -802,15 +810,29 @@ def run_agent_turn(
                     deadline=turn_deadline,
                 )
         except LLMSchedulerError as exc:
+            correlation_id = str(uuid.uuid4())
+            log_event(
+                "llm_error",
+                user_id=user_id,
+                correlation_id=correlation_id,
+                status_code=exc.status_code,
+            )
             err_msg = exc.message
             _save_chat_message(db, user_id, "assistant", err_msg, tool_calls=recorded_tool_calls or None)
-            yield {"type": "error", "message": err_msg}
+            yield {"type": "error", "message": err_msg, "correlation_id": correlation_id}
             yield {"type": "done", "message": err_msg, "tool_calls": recorded_tool_calls}
             return
-        except Exception:
+        except Exception as exc:
+            correlation_id = str(uuid.uuid4())
+            log_event(
+                "llm_error",
+                user_id=user_id,
+                correlation_id=correlation_id,
+                exc_type=type(exc).__name__,
+            )
             err_msg = "Sorry, I couldn't reach the assistant model right now. Please try again shortly."
             _save_chat_message(db, user_id, "assistant", err_msg, tool_calls=recorded_tool_calls or None)
-            yield {"type": "error", "message": err_msg}
+            yield {"type": "error", "message": err_msg, "correlation_id": correlation_id}
             yield {"type": "done", "message": err_msg, "tool_calls": recorded_tool_calls}
             return
 

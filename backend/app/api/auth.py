@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.db import get_db
 from backend.app.models import User
+from backend.app.services.audit_log import log_event
 from backend.app.services.auth import (
     EmailAlreadyExistsError,
     InvalidCredentialsError,
@@ -193,6 +194,7 @@ def get_current_user(
     """FastAPI dependency validating Authorization: Bearer <token>."""
     raw_token = _extract_bearer_token(authorization)
     if not raw_token:
+        log_event("auth_failure", surface="rest", reason="missing_token")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing or invalid Authorization header.",
@@ -200,6 +202,7 @@ def get_current_user(
         )
     resolved = get_user_by_token(db, raw_token)
     if resolved is None:
+        log_event("auth_failure", surface="rest", reason="invalid_or_expired_token")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired API token.",
@@ -255,6 +258,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> AuthResponse:
             password=payload.password,
         )
     except InvalidCredentialsError as exc:
+        log_event("auth_failure", surface="login", reason="invalid_credentials")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=str(exc),

@@ -16,6 +16,7 @@ from backend.app.db import SessionLocal, init_db
 from backend.app.mcp_server import mcp_app, mcp_lifespan
 from backend.app.models import Restaurant
 from backend.app.seed import seed_database
+from backend.app.services.audit_log import log_event
 
 
 @asynccontextmanager
@@ -51,8 +52,9 @@ app.add_middleware(_MCPTrailingSlashRewriteMiddleware)
 
 
 @app.exception_handler(Exception)
-async def _unhandled_exception_handler(_request: Request, _exc: Exception) -> JSONResponse:
+async def _unhandled_exception_handler(_request: Request, exc: Exception) -> JSONResponse:
     correlation_id = str(uuid.uuid4())
+    log_event("unhandled_exception", correlation_id=correlation_id, exc_type=type(exc).__name__)
     return JSONResponse(
         status_code=500,
         content={

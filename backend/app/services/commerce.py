@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.config import settings
 from backend.app.models import Cart, CartItem, Dish, Order, OrderItem, Preview, Profile, Restaurant
+from backend.app.services.audit_log import log_event
 from backend.app.services.cities import get_city_center
 from backend.app.services.eta import estimate_eta_minutes
 from backend.app.services.hours import get_now, is_restaurant_open
@@ -400,6 +401,12 @@ def add_to_cart(
             cart = locked_cart
     effective_allergens = _effective_allergens(profile, cart, extra_allergens)
     if not is_dish_safe_for_user(dish, profile.diet, effective_allergens):
+        log_event(
+            "safety_rejection",
+            code="SAFETY_VIOLATION",
+            user_id=profile.user_id,
+            dish_id=dish.id,
+        )
         raise SafetyError(
             f"Dish '{sanitize_dish_name(dish.name)}' is not safe for your diet ({profile.diet}) or excluded allergens.",
             details={
@@ -550,6 +557,12 @@ def update_cart_item(
 
     effective_allergens = _effective_allergens(profile, cart)
     if not is_dish_safe_for_user(dish, profile.diet, effective_allergens):
+        log_event(
+            "safety_rejection",
+            code="SAFETY_VIOLATION",
+            user_id=profile.user_id,
+            dish_id=dish.id,
+        )
         raise SafetyError(
             f"Dish '{sanitize_dish_name(dish.name)}' is not safe for your diet ({profile.diet}) or excluded allergens.",
             details={"dish_id": dish.id},
@@ -754,10 +767,30 @@ def place_order(
         .first()
     )
     if preview is None:
+        log_event(
+            "confirmation_rejected",
+            code="INVALID_CONFIRMATION",
+            user_id=profile.user_id,
+            confirmation_id=confirmation_id,
+        )
         raise InvalidConfirmationError("Invalid confirmation ID.")
     if preview.used:
+        log_event(
+            "confirmation_rejected",
+            code="INVALID_CONFIRMATION",
+            reason="already_used",
+            user_id=profile.user_id,
+            confirmation_id=confirmation_id,
+        )
         raise InvalidConfirmationError("This confirmation has already been used.")
     if _ensure_utc(preview.expires_at) <= now_utc:
+        log_event(
+            "confirmation_rejected",
+            code="INVALID_CONFIRMATION",
+            reason="expired",
+            user_id=profile.user_id,
+            confirmation_id=confirmation_id,
+        )
         raise InvalidConfirmationError("This confirmation has expired or been invalidated.")
 
     cart = get_or_create_cart(db, profile.user_id)
@@ -849,6 +882,19 @@ def place_order(
 
     db.commit()
     db.refresh(order)
+    log_event(
+        "confirmation_used",
+        user_id=profile.user_id,
+        confirmation_id=preview.id,
+        order_id=order.id,
+    )
+    log_event(
+        "order_placed",
+        user_id=profile.user_id,
+        order_id=order.id,
+        restaurant_id=restaurant.id,
+        total=current_total,
+    )
     return _serialize_order(order, now=eval_now)
 
 
@@ -931,4 +977,9 @@ def cancel_order(
     order.cancelled_at = eval_now.astimezone(timezone.utc)
     db.commit()
     db.refresh(order)
+    log_event(
+        "order_cancelled",
+        user_id=profile.user_id,
+        order_id=order.id,
+    )
     return _serialize_order(order, now=eval_now)

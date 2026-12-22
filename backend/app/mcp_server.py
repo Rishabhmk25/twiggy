@@ -19,6 +19,7 @@ from backend.app.db import SessionLocal
 from backend.app.models import Profile, User
 from backend.app.services import commerce as commerce_service
 from backend.app.services import search as search_service
+from backend.app.services.audit_log import log_event
 from backend.app.services.auth import get_user_by_token
 from backend.app.services.commerce import CommerceError
 
@@ -147,7 +148,8 @@ def _run_tool(
             result = fn(db, profile, now)
     except CommerceError as exc:
         result = _error_response(exc)
-    except Exception:
+    except Exception as exc:
+        log_event("mcp_internal_error", tool=name, exc_type=type(exc).__name__)
         result = {
             "error": True,
             "code": "INTERNAL_ERROR",
@@ -457,6 +459,7 @@ class MCPBearerAuthMiddleware:
 
         token = _extract_bearer_token(scope.get("headers", []))
         if not token:
+            log_event("auth_failure", surface="mcp", reason="missing_token")
             await _send_json_error(send, 401, "UNAUTHORIZED", "Missing Bearer token.")
             return
 
@@ -464,6 +467,7 @@ class MCPBearerAuthMiddleware:
         with factory() as db:
             resolved = get_user_by_token(db, token)
             if resolved is None:
+                log_event("auth_failure", surface="mcp", reason="invalid_or_expired_token")
                 await _send_json_error(send, 401, "UNAUTHORIZED", "Invalid Bearer token.")
                 return
             user, profile = resolved
