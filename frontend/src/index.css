@@ -1959,3 +1959,124 @@ textarea:focus-visible,
   justify-content: center;
   gap: 0.45rem;
 }
+
+/* Editorial hairline header */
+.hdr-editorial {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 0.75rem 0.15rem 0.9rem;
+  background: transparent;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.hdr-left {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  min-width: 0;
+}
+
+.wordmark {
+  margin: 0;
+  font-size: 1.28rem;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  color: var(--text);
+  line-height: 1;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.28rem;
+}
+
+.wordmark-sub {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.wordmark-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  display: inline-block;
+  margin-left: 1px;
+  transform: translateY(-1px);
+}
+
+.context-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.context-strong {
+  color: var(--text-soft);
+  font-weight: 500;
+}
+
+.context-sep {
+  color: var(--border-strong);
+  user-select: none;
+}
+
+.context-allergen {
+  color: var(--err);
+  font-weight: 500;
+}
+
+.hdr-right {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.health-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.health-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+
+.health-dot-error {
+  background: var(--err);
+}
+
+.health-dot-checking {
+  background: var(--warn);
+}
+
+.link-btn {
+  border: 0;
+  background: transparent;
+  padding: 0.2rem 0.1rem;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+  border-bottom: 1px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.link-btn:hover {
+  color: var(--accent-hover);
+  border-bottom-color: var(--accent-hover);
+}
+
+.link-muted {
+  color: var(--muted);
+}

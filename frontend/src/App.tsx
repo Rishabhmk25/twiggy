@@ -573,99 +573,90 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <header className="app-header">
-        <div className="brand">
-          <div className="brand-mark" aria-hidden="true">
-            TG
-          </div>
-          <div>
-            <h1>Twiggy Genie</h1>
-            <p>Safety-first food discovery &amp; ordering</p>
-          </div>
-        </div>
-
-        <div className="header-right">
+      <header className="hdr-editorial">
+        <div className="hdr-left">
+          <h1 className="wordmark">
+            <span>twiggy</span>
+            <span className="wordmark-sub">genie</span>
+            <span className="wordmark-dot" aria-hidden="true" />
+          </h1>
           {profile && (
-            <div className="user-summary" aria-label="Active profile summary">
-              <span className="summary-chip">{profile.city}</span>
-              <span className={`summary-chip chip-diet-${profile.diet}`}>
+            <div className="context-line" aria-label="Active profile summary">
+              <span className="context-strong">{profile.city}</span>
+              <span className="context-sep" aria-hidden="true">·</span>
+              <span className="context-strong" style={{ textTransform: "capitalize" }}>
                 {profile.diet}
               </span>
+              <span className="context-sep" aria-hidden="true">·</span>
               {profile.allergens.length > 0 ? (
                 <span
-                  className="summary-chip chip-allergen"
+                  className="context-allergen"
                   title={`Excluded: ${profile.allergens.join(", ")}`}
                 >
-                  No {profile.allergens.join(", ")}
+                  Excludes {profile.allergens.join(", ")}
                 </span>
               ) : (
-                <span className="summary-chip summary-chip-muted">
-                  No allergens set
-                </span>
-              )}
-              {userLabel && userLabel !== "Quick Demo" && (
-                <span className="user-email">{userLabel}</span>
+                <span>No allergen exclusions</span>
               )}
             </div>
           )}
+        </div>
 
-          <div className="header-actions">
-            <div
-              className={`status-pill status-${health}`}
-              role="status"
-              aria-live="polite"
-            >
-              <span className="dot" aria-hidden="true" />
-              <span>{healthDetail}</span>
-            </div>
+        <div className="hdr-right">
+          <div className="health-inline" role="status" aria-live="polite">
+            <span
+              className={`health-dot ${health === "error" ? "health-dot-error" : health === "checking" ? "health-dot-checking" : ""}`}
+              aria-hidden="true"
+            />
+            <span>{healthDetail}</span>
+          </div>
 
-            {profile && (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => setProfileModalOpen(true)}
-                >
-                  Profile
-                </button>
-                {userLabel === "Quick Demo" && confirmDemoSignOut ? (
-                  <div className="inline-confirm" role="group" aria-label="Confirm leaving Quick Demo">
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm"
-                      onClick={() => {
-                        setConfirmDemoSignOut(false);
-                        handleSignOut();
-                      }}
-                    >
-                      Leave demo
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => setConfirmDemoSignOut(false)}
-                    >
-                      Stay
-                    </button>
-                  </div>
-                ) : (
+          {profile && (
+            <>
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => setProfileModalOpen(true)}
+              >
+                Preferences
+              </button>
+              {userLabel === "Quick Demo" && confirmDemoSignOut ? (
+                <div className="inline-confirm" role="group" aria-label="Confirm leaving Quick Demo">
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    onClick={() => {
+                      setConfirmDemoSignOut(false);
+                      handleSignOut();
+                    }}
+                  >
+                    Leave demo
+                  </button>
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
-                    onClick={() => {
-                      if (userLabel === "Quick Demo") {
-                        setConfirmDemoSignOut(true);
-                      } else {
-                        handleSignOut();
-                      }
-                    }}
+                    onClick={() => setConfirmDemoSignOut(false)}
                   >
-                    Sign out
+                    Stay
                   </button>
-                )}
-              </>
-            )}
-          </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="link-btn link-muted"
+                  onClick={() => {
+                    if (userLabel === "Quick Demo") {
+                      setConfirmDemoSignOut(true);
+                    } else {
+                      handleSignOut();
+                    }
+                  }}
+                >
+                  Sign out
+                </button>
+              )}
+            </>
+          )}
         </div>
       </header>
 
