@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 
 from backend.app.db import get_db
@@ -26,6 +26,7 @@ from backend.app.services.auth import (
 )
 from backend.app.services.cities import normalize_city
 from backend.app.services.rate_limit import eval_token_limiter, get_client_ip
+from backend.app.services.search import get_unrecognized_allergens
 
 router = APIRouter(tags=["auth"])
 
@@ -56,8 +57,14 @@ class ProfileOut(BaseModel):
     city: str
     diet: str
     allergens: list[str]
+    unrecognized_allergens: list[str] = Field(default_factory=list)
     default_budget: int | None = None
     updated_at: datetime
+
+    @model_validator(mode="after")
+    def _populate_unrecognized(self) -> "ProfileOut":
+        self.unrecognized_allergens = get_unrecognized_allergens(self.allergens)
+        return self
 
 
 class AuthResponse(BaseModel):

@@ -20,10 +20,17 @@ ALLOWED_VEG_TYPES = {"veg", "egg", "nonveg"}
 _WHITESPACE_RE = re.compile(r"\s+")
 
 
+CANONICAL_ALLERGENS: frozenset[str] = frozenset(
+    {"dairy", "egg", "gluten", "peanut", "shellfish", "soy", "tree_nut"}
+)
+
 _ALLERGEN_ALIASES: dict[str, str] = {
+    # peanut
     "peanuts": "peanut",
     "groundnut": "peanut",
     "groundnuts": "peanut",
+    "moongphali": "peanut",
+    # tree_nut
     "nut": "tree_nut",
     "nuts": "tree_nut",
     "tree nut": "tree_nut",
@@ -33,18 +40,111 @@ _ALLERGEN_ALIASES: dict[str, str] = {
     "tree_nuts": "tree_nut",
     "treenut": "tree_nut",
     "treenuts": "tree_nut",
+    "almond": "tree_nut",
+    "almonds": "tree_nut",
+    "cashew": "tree_nut",
+    "cashews": "tree_nut",
+    "walnut": "tree_nut",
+    "walnuts": "tree_nut",
+    "pistachio": "tree_nut",
+    "pistachios": "tree_nut",
+    "hazelnut": "tree_nut",
+    "hazelnuts": "tree_nut",
+    "pecan": "tree_nut",
+    "pecans": "tree_nut",
+    "macadamia": "tree_nut",
+    "brazil nut": "tree_nut",
+    "brazil nuts": "tree_nut",
+    "pine nut": "tree_nut",
+    "pine nuts": "tree_nut",
+    "badam": "tree_nut",
+    "kaju": "tree_nut",
+    "pista": "tree_nut",
+    "akhrot": "tree_nut",
+    # egg
     "eggs": "egg",
+    "egg white": "egg",
+    "egg yolk": "egg",
+    "mayo": "egg",
+    "mayonnaise": "egg",
+    # soy
     "soya": "soy",
     "soybean": "soy",
     "soybeans": "soy",
+    "tofu": "soy",
+    "edamame": "soy",
+    "tempeh": "soy",
+    "miso": "soy",
+    "soy sauce": "soy",
+    # dairy
     "milk": "dairy",
+    "ghee": "dairy",
+    "butter": "dairy",
+    "cream": "dairy",
+    "paneer": "dairy",
+    "curd": "dairy",
+    "cheese": "dairy",
+    "yogurt": "dairy",
+    "yoghurt": "dairy",
+    "dahi": "dairy",
+    "malai": "dairy",
+    "makhan": "dairy",
+    "lassi": "dairy",
+    "buttermilk": "dairy",
+    "whey": "dairy",
+    "casein": "dairy",
     "lactose": "dairy",
+    # gluten
     "wheat": "gluten",
+    "maida": "gluten",
+    "atta": "gluten",
+    "barley": "gluten",
+    "rye": "gluten",
+    "semolina": "gluten",
+    "rava": "gluten",
+    "sooji": "gluten",
+    "suji": "gluten",
+    "seitan": "gluten",
+    # shellfish
     "shellfishes": "shellfish",
     "prawn": "shellfish",
     "prawns": "shellfish",
     "shrimp": "shellfish",
+    "shrimps": "shellfish",
+    "crab": "shellfish",
+    "crabs": "shellfish",
+    "lobster": "shellfish",
+    "lobsters": "shellfish",
+    "clam": "shellfish",
+    "clams": "shellfish",
+    "mussel": "shellfish",
+    "mussels": "shellfish",
+    "oyster": "shellfish",
+    "oysters": "shellfish",
+    "scallop": "shellfish",
+    "scallops": "shellfish",
+    "squid": "shellfish",
+    "calamari": "shellfish",
 }
+
+
+def get_unrecognized_allergens(items: Iterable[str] | None) -> list[str]:
+    """Return deduplicated allergen terms that do not map to the 7 canonical terms."""
+    if not items:
+        return []
+    seen: set[str] = set()
+    unknown: list[str] = []
+    for item in items:
+        if not isinstance(item, str):
+            continue
+        cleaned = _WHITESPACE_RE.sub(" ", item.strip().lower())
+        if not cleaned:
+            continue
+        canon = canonicalize_allergen(cleaned)
+        if canon not in CANONICAL_ALLERGENS and cleaned not in seen:
+            seen.add(cleaned)
+            unknown.append(cleaned)
+    return unknown
 
 
 def canonicalize_allergen(raw: str) -> str:
@@ -141,8 +241,17 @@ def is_dish_safe_for_user(
     # "nonveg" allows veg, egg, nonveg
 
     excluded = _normalize_allergens(excluded_allergens)
-    if excluded and (excluded & dish_allergens):
-        return False
+    if excluded:
+        if excluded & dish_allergens:
+            return False
+        # Fail-closed heuristic for unrecognized allergen terms: also block
+        # dishes whose name contains the term (case-insensitive).
+        unrecognized = [term for term in excluded if term not in CANONICAL_ALLERGENS]
+        if unrecognized:
+            dish_name_lower = sanitize_dish_name(getattr(dish, "name", "") or "").lower()
+            for term in unrecognized:
+                if term and term in dish_name_lower:
+                    return False
 
     return True
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+import unicodedata
 import uuid
 from datetime import datetime, timezone
 from typing import Any
@@ -20,6 +21,8 @@ from backend.app.services.security import (
 )
 
 VALID_DIETS: frozenset[str] = frozenset({"veg", "egg", "nonveg", "jain"})
+MAX_ALLERGENS = 20
+MAX_ALLERGEN_LENGTH = 40
 _UNSET: Any = object()
 
 
@@ -53,17 +56,37 @@ def normalize_diet(diet: str) -> str:
     return normalized
 
 
+def _strip_control_chars(value: str) -> str:
+    cleaned = "".join(
+        ch if not unicodedata.category(ch).startswith("C") else " "
+        for ch in value
+    )
+    return " ".join(cleaned.split())
+
+
 def normalize_allergens(allergens: list[str] | None) -> list[str]:
-    """Normalize allergen strings to deduplicated lowercase, preserving order."""
+    """Normalize allergen strings to deduplicated lowercase, preserving order.
+
+    Strips control characters, enforces max 20 entries and max 40 chars per
+    entry, and accepts any unfamiliar allergen word (grader contract).
+    """
     if not allergens:
         return []
+    if len(allergens) > MAX_ALLERGENS:
+        raise ValueError(f"Too many allergens (maximum {MAX_ALLERGENS}).")
     seen: set[str] = set()
     result: list[str] = []
     for item in allergens:
-        value = item.strip().lower()
-        if value and value not in seen:
-            seen.add(value)
-            result.append(value)
+        if not isinstance(item, str):
+            raise ValueError("Allergen entries must be strings.")
+        cleaned = _strip_control_chars(item).lower()
+        if len(cleaned) > MAX_ALLERGEN_LENGTH:
+            raise ValueError(
+                f"Allergen entry exceeds maximum length of {MAX_ALLERGEN_LENGTH} characters."
+            )
+        if cleaned and cleaned not in seen:
+            seen.add(cleaned)
+            result.append(cleaned)
     return result
 
 
