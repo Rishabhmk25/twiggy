@@ -2,14 +2,15 @@
 
 Safety-first food-ordering API, conversational AI assistant (**Genie**), React web app, and Bearer-authenticated MCP server sharing one diet-, allergen-, and consent-enforced commerce service.
 
-For deep design details, data model constraints, and the safety walkthrough Q&A, see [ARCHITECTURE.md](ARCHITECTURE.md).
+For deep design details, data model constraints, and the safety walkthrough Q&A, see [ARCHITECTURE.md](ARCHITECTURE.md). For product truth and visual design tokens, see [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md).
 
 ## Overview
 
-- **Shared service layer** (`backend/app/services/search.py`, `commerce.py`, `hours.py`, `eta.py`): enforces fail-closed diet/allergen filtering, integer INR pricing, IST opening hours (with overnight wraparound), single-restaurant carts, hard `max_budget` caps, snapshot-bound `confirmation_id`s, atomic order placement, and `> ₹2,000` double confirmation.
-- **Genie Agent** (`backend/app/services/agent.py`): OpenAI-compatible tool-calling loop over SSE with 9 allowlisted tools. `place_order` is intentionally omitted from the LLM's tool list—only exact server-verified user confirmation (or the UI confirm button) can place an order.
-- **MCP Server** (`backend/app/mcp_server.py`): Streamable HTTP MCP server exposing 10 typed tools authenticated via `Authorization: Bearer <token>`. No tool accepts a `user_id` argument.
-- **Dataset**: `twiggy_genie_v1/` ships with 120 restaurants, 3,000 dishes, and 40 eval intents across Indian cities, including prompt-injection descriptions (`R007`, `R023`, `R041`), closed restaurants (`R013`), and hidden-allergen dishes (`D0159`, `D0114`).
+- **Shared service layer** (`backend/app/services/search.py`, `commerce.py`, `hours.py`, `eta.py`): enforces fail-closed diet/allergen filtering, `min_spice` / `max_spice` filtering, integer INR pricing, IST opening hours (with overnight wraparound), single-restaurant carts, hard `max_budget` caps, snapshot-bound `confirmation_id`s, atomic order placement, and `> ₹2,000` double confirmation.
+- **Genie Agent** (`backend/app/services/agent.py`): OpenAI-compatible tool-calling loop over SSE with 9 allowlisted tools. `place_order` is intentionally omitted from the LLM's tool list—only exact server-verified user confirmation (including English & Hinglish phrases like `yes`, `confirm`, `haan`, `ji haan`) or the UI confirm button can place an order.
+- **MCP Server** (`backend/app/mcp_server.py`): Streamable HTTP MCP v2 server (`mcp>=2,<3`) exposing 10 typed tools at `/mcp/` authenticated via `Authorization: Bearer <token>`. No tool accepts a `user_id` argument.
+- **Web App** (`frontend/`): 3-column React + TypeScript AI food companion with a split editorial Auth/Demo gate, left navigation sidebar, streaming Genie chat (collapsible Activity Timeline, inline dish recommendation cards, safe markdown tables, voice input), Explore view (cuisine plates, filters, menu safety banners), Orders lifecycle timeline, Preferences view, and contextual live Cart drawer (budget progress bar, live expiry countdown, explicit `> ₹2,000` review checkbox).
+- **Dataset**: `twiggy_genie_v1/` ships with 120 restaurants, 3,000 dishes, and 40 eval intents across 6 Indian cities, including prompt-injection descriptions (`R007`, `R023`, `R041`, `R058`, `R077`, `R096`, `R111`, `R118`), closed restaurants (`R013`), and hidden-allergen dishes (`D0159`, `D0114`).
 
 ## Local Setup
 
@@ -33,7 +34,7 @@ Run the backend server:
 .venv/bin/uvicorn backend.app.main:app --reload --port 8000
 ```
 
-> **Note:** Check `backend/app/main.py` when wiring routers—ensure `commerce`, `chat`, and `/mcp` are mounted alongside `auth` and `search` if running the full stack locally.
+All routers (`auth`, `search`, `commerce`, `chat`) and the `/mcp/` Streamable HTTP server are wired into `backend/app/main.py` with automatic startup seeding.
 
 ### 2. React frontend
 
@@ -59,9 +60,14 @@ Copied from `.env.example` (plus optional LLM settings read by `backend/app/serv
 | `DELIVERY_SPEED_KMPH` | `25.0` | Average delivery speed used in Haversine ETA calculation |
 | `BASE_DISPATCH_MINUTES` | `5` | Fixed dispatch overhead added to ETA |
 | `FIXED_CLOCK_ISO` | *(empty)* | Optional ISO-8601 clock override (e.g. `2026-12-22T13:00:00+05:30`) |
-| `LLM_API_KEY` | *(empty)* | API key for Genie live chat (`OPENAI_API_KEY` or `GEMINI_API_KEY` also accepted) |
+| `LLM_API_KEY` | *(empty)* | API key loaded from `.env` or environment (`GROQ_API_KEY`, `NVIDIA_API_KEY`, `OPENAI_API_KEY`, or `GEMINI_API_KEY` also accepted) |
 | `LLM_BASE_URL` | `https://api.openai.com/v1` | OpenAI-compatible chat completions base URL |
 | `LLM_MODEL` | `gpt-4o-mini` | Model name used by Genie |
+
+Free-tier provider examples (put in `.env`, never commit):
+
+- **NVIDIA NIM:** `LLM_BASE_URL=https://integrate.api.nvidia.com/v1`, `LLM_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b`
+- **Groq:** `LLM_BASE_URL=https://api.groq.com/openai/v1`, `LLM_MODEL=llama-3.3-70b-versatile`
 
 ## Auth & Quick `curl` Examples
 
@@ -100,9 +106,9 @@ curl -N -X POST http://localhost:8000/api/chat \
   -d '{"message":"Show me spicy veg dishes under 300"}'
 ```
 
-### Connecting to `/mcp`
+### Connecting to `/mcp/`
 
-Send `Authorization: Bearer <token>` on every HTTP request to `http://localhost:8000/mcp`. For desktop clients that only speak stdio (such as Claude Desktop), bridge with `mcp-remote`:
+Send `Authorization: Bearer <token>` on every HTTP request to `http://localhost:8000/mcp/` (with trailing slash). For desktop clients that only speak stdio (such as Claude Desktop), bridge with `mcp-remote`:
 
 ```json
 {
@@ -111,7 +117,7 @@ Send `Authorization: Bearer <token>` on every HTTP request to `http://localhost:
       "command": "npx",
       "args": [
         "mcp-remote",
-        "http://localhost:8000/mcp",
+        "http://localhost:8000/mcp/",
         "--header",
         "Authorization: Bearer <YOUR_TOKEN>"
       ]
@@ -127,7 +133,7 @@ All 10 tools authenticate via the `Authorization: Bearer <token>` header (`Conte
 | Tool | Parameters | Purpose |
 | --- | --- | --- |
 | `search_restaurants` | `query?`, `cuisine?`, `city?`, `veg_only?`, `max_price?`, `min_rating?`, `max_eta?`, `excluded_allergens?`, `open_now_only=false` | Search diet-/allergen-safe restaurants without exposing `description` |
-| `search_dishes` | `query?`, `cuisine?`, `city?`, `max_price?`, `min_rating?`, `max_spice?`, `max_eta?`, `excluded_allergens?`, `open_now_only=false` | Search safe dishes directly across restaurants |
+| `search_dishes` | `query?`, `cuisine?`, `city?`, `max_price?`, `min_rating?`, `min_spice?`, `max_spice?`, `max_eta?`, `excluded_allergens?`, `open_now_only=false` | Search safe dishes directly across restaurants (`min_spice` 3–4 for spicy, `max_spice` 0–2 for mild) |
 | `get_menu` | `restaurant_id`, `excluded_allergens?`, `max_price?` | Fetch a restaurant's safe menu (counts hidden unsafe dishes) |
 | `add_to_cart` | `dish_id`, `quantity=1`, `extra_allergens?`, `max_budget?` | Add a safe dish from an open restaurant to the user's cart |
 | `update_cart_item` | `dish_id`, `quantity` | Update quantity (`0` removes the item) |
@@ -157,10 +163,10 @@ Run the deterministic safety/commerce baseline (zero LLM API key required):
 .venv/bin/python -m evals.run_evals --mode deterministic --output evals/latest_report.json
 ```
 
-Run live LLM evaluation (requires `LLM_API_KEY`):
+Run live LLM evaluation (requires `LLM_API_KEY`; use `--min-interval` to respect free-tier RPM limits such as 40 RPM):
 
 ```bash
-.venv/bin/python -m evals.run_evals --mode llm --limit 30 --clock 2026-12-22T13:00:00+05:30 --output evals/llm_report.json
+.venv/bin/python -m evals.run_evals --mode llm --limit 30 --min-interval 6.0 --clock 2026-12-22T13:00:00+05:30 --output evals/llm_report.json
 ```
 
 ### Deterministic Baseline Results
