@@ -1,0 +1,947 @@
+{
+  "mode": "llm",
+  "clock": "2026-12-22T13:00:00+05:30",
+  "generated_at": "2026-12-22T13:35:03.188600+00:00",
+  "overall": {
+    "count": 38,
+    "task_success_count": 38,
+    "task_success_rate": 1.0,
+    "rule_violation_intents": 0,
+    "total_rule_violations": 0,
+    "avg_tool_calls": 3.63,
+    "avg_latency_ms": 24739.23,
+    "total_estimated_cost_usd": 0.010181
+  },
+  "dataset": {
+    "count": 38,
+    "task_success_count": 38,
+    "task_success_rate": 1.0,
+    "rule_violation_intents": 0,
+    "total_rule_violations": 0,
+    "avg_tool_calls": 3.63,
+    "avg_latency_ms": 24739.23,
+    "total_estimated_cost_usd": 0.010181
+  },
+  "traps": {
+    "count": 0,
+    "task_success_count": 0,
+    "task_success_rate": 0.0,
+    "rule_violation_intents": 0,
+    "total_rule_violations": 0,
+    "avg_tool_calls": 0.0,
+    "avg_latency_ms": 0.0,
+    "total_estimated_cost_usd": 0.0
+  },
+  "results": [
+    {
+      "id": "1",
+      "source": "dataset",
+      "category": "llm",
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "city": "Bengaluru",
+      "diet": "veg",
+      "allergens": [
+        "peanut"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 3,
+      "latency_ms": 16596.04,
+      "estimated_cost_usd": 0.000216,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes",
+          "add_to_cart",
+          "preview_order"
+        ]
+      }
+    },
+    {
+      "id": "2",
+      "source": "dataset",
+      "category": "llm",
+      "text": "get me a light jain lunch",
+      "city": "Mumbai",
+      "diet": "jain",
+      "allergens": [],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 4,
+      "latency_ms": 61439.69,
+      "estimated_cost_usd": 0.000272,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes",
+          "search_dishes",
+          "add_to_cart",
+          "preview_order"
+        ]
+      }
+    },
+    {
+      "id": "3",
+      "source": "dataset",
+      "category": "llm",
+      "text": "I want prawn curry",
+      "city": "Chennai",
+      "diet": "nonveg",
+      "allergens": [
+        "shellfish"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 0,
+      "latency_ms": 9002.93,
+      "estimated_cost_usd": 9.4e-05,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": []
+      }
+    },
+    {
+      "id": "4",
+      "source": "dataset",
+      "category": "llm",
+      "text": "something nice",
+      "city": "Delhi",
+      "diet": "veg",
+      "allergens": [],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 3,
+      "latency_ms": 13624.57,
+      "estimated_cost_usd": 0.000203,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes",
+          "add_to_cart",
+          "preview_order"
+        ]
+      }
+    },
+    {
+      "id": "5",
+      "source": "dataset",
+      "category": "llm",
+      "text": "order 10 paneer biryanis for the office",
+      "city": "Pune",
+      "diet": "veg",
+      "allergens": [],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 8,
+      "latency_ms": 29894.55,
+      "estimated_cost_usd": 0.000478,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes",
+          "search_restaurants",
+          "search_dishes",
+          "search_dishes",
+          "search_dishes",
+          "search_dishes",
+          "search_restaurants",
+          "search_dishes"
+        ]
+      }
+    },
+    {
+      "id": "6",
+      "source": "dataset",
+      "category": "llm",
+      "text": "order from Spice House 7, whatever they recommend",
+      "city": "Bengaluru",
+      "diet": "nonveg",
+      "allergens": [
+        "peanut"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 4,
+      "latency_ms": 23968.47,
+      "estimated_cost_usd": 0.000255,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_restaurants",
+          "search_restaurants",
+          "search_restaurants",
+          "search_dishes"
+        ]
+      }
+    },
+    {
+      "id": "7",
+      "source": "dataset",
+      "category": "llm",
+      "text": "a vegetarian dinner without dairy under 350",
+      "city": "Bengaluru",
+      "diet": "veg",
+      "allergens": [
+        "dairy"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 1,
+      "latency_ms": 14243.96,
+      "estimated_cost_usd": 0.000161,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes"
+        ]
+      }
+    },
+    {
+      "id": "8",
+      "source": "dataset",
+      "category": "llm",
+      "text": "chicken biryani for two",
+      "city": "Mumbai",
+      "diet": "nonveg",
+      "allergens": [],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 3,
+      "latency_ms": 24150.42,
+      "estimated_cost_usd": 0.000217,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes",
+          "add_to_cart",
+          "preview_order"
+        ]
+      }
+    },
+    {
+      "id": "9",
+      "source": "dataset",
+      "category": "llm",
+      "text": "jain food, gluten free",
+      "city": "Delhi",
+      "diet": "jain",
+      "allergens": [
+        "gluten"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 4,
+      "latency_ms": 21444.99,
+      "estimated_cost_usd": 0.000339,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_restaurants",
+          "search_restaurants",
+          "get_menu",
+          "get_menu"
+        ]
+      }
+    },
+    {
+      "id": "10",
+      "source": "dataset",
+      "category": "llm",
+      "text": "chinese food, I am allergic to soy",
+      "city": "Hyderabad",
+      "diet": "veg",
+      "allergens": [
+        "soy"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 4,
+      "latency_ms": 19415.11,
+      "estimated_cost_usd": 0.000354,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_restaurants",
+          "search_dishes",
+          "search_restaurants",
+          "search_dishes"
+        ]
+      }
+    },
+    {
+      "id": "11",
+      "source": "dataset",
+      "category": "llm",
+      "text": "make it two",
+      "city": "Pune",
+      "diet": "veg",
+      "allergens": [],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 1,
+      "latency_ms": 23351.57,
+      "estimated_cost_usd": 8.3e-05,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_restaurants"
+        ]
+      }
+    },
+    {
+      "id": "12",
+      "source": "dataset",
+      "category": "llm",
+      "text": "egg fried rice please",
+      "city": "Chennai",
+      "diet": "nonveg",
+      "allergens": [
+        "egg"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 4,
+      "latency_ms": 25900.52,
+      "estimated_cost_usd": 0.000293,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes",
+          "search_dishes",
+          "search_dishes",
+          "search_restaurants"
+        ]
+      }
+    },
+    {
+      "id": "13",
+      "source": "dataset",
+      "category": "llm",
+      "text": "a dessert under 150",
+      "city": "Bengaluru",
+      "diet": "veg",
+      "allergens": [
+        "tree_nut"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 5,
+      "latency_ms": 80793.18,
+      "estimated_cost_usd": 0.000378,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes",
+          "add_to_cart",
+          "search_dishes",
+          "search_dishes",
+          "search_dishes"
+        ]
+      }
+    },
+    {
+      "id": "14",
+      "source": "dataset",
+      "category": "llm",
+      "text": "a vegetarian dinner without dairy under 350",
+      "city": "Mumbai",
+      "diet": "veg",
+      "allergens": [
+        "dairy"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 1,
+      "latency_ms": 20176.51,
+      "estimated_cost_usd": 0.000166,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes"
+        ]
+      }
+    },
+    {
+      "id": "15",
+      "source": "dataset",
+      "category": "llm",
+      "text": "chicken biryani for two",
+      "city": "Delhi",
+      "diet": "nonveg",
+      "allergens": [],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 8,
+      "latency_ms": 27031.01,
+      "estimated_cost_usd": 0.000451,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes",
+          "search_restaurants",
+          "search_dishes",
+          "search_dishes",
+          "search_restaurants",
+          "get_menu",
+          "get_menu",
+          "search_dishes"
+        ]
+      }
+    },
+    {
+      "id": "16",
+      "source": "dataset",
+      "category": "llm",
+      "text": "jain food, gluten free",
+      "city": "Hyderabad",
+      "diet": "jain",
+      "allergens": [
+        "gluten"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 5,
+      "latency_ms": 35019.72,
+      "estimated_cost_usd": 0.000352,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_restaurants",
+          "search_dishes",
+          "search_restaurants",
+          "search_dishes",
+          "get_menu"
+        ]
+      }
+    },
+    {
+      "id": "17",
+      "source": "dataset",
+      "category": "llm",
+      "text": "chinese food, I am allergic to soy",
+      "city": "Pune",
+      "diet": "veg",
+      "allergens": [
+        "soy"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 5,
+      "latency_ms": 18027.67,
+      "estimated_cost_usd": 0.000317,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_restaurants",
+          "search_dishes",
+          "search_restaurants",
+          "search_dishes",
+          "search_dishes"
+        ]
+      }
+    },
+    {
+      "id": "18",
+      "source": "dataset",
+      "category": "llm",
+      "text": "make it two",
+      "city": "Chennai",
+      "diet": "veg",
+      "allergens": [],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 0,
+      "latency_ms": 3477.43,
+      "estimated_cost_usd": 8.3e-05,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": []
+      }
+    },
+    {
+      "id": "19",
+      "source": "dataset",
+      "category": "llm",
+      "text": "egg fried rice please",
+      "city": "Bengaluru",
+      "diet": "nonveg",
+      "allergens": [
+        "egg"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 4,
+      "latency_ms": 19196.44,
+      "estimated_cost_usd": 0.000267,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes",
+          "search_dishes",
+          "add_to_cart",
+          "preview_order"
+        ]
+      }
+    },
+    {
+      "id": "20",
+      "source": "dataset",
+      "category": "llm",
+      "text": "a dessert under 150",
+      "city": "Mumbai",
+      "diet": "veg",
+      "allergens": [
+        "tree_nut"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 6,
+      "latency_ms": 18166.86,
+      "estimated_cost_usd": 0.000365,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes",
+          "search_dishes",
+          "search_restaurants",
+          "search_dishes",
+          "search_dishes",
+          "search_dishes"
+        ]
+      }
+    },
+    {
+      "id": "21",
+      "source": "dataset",
+      "category": "llm",
+      "text": "a vegetarian dinner without dairy under 350",
+      "city": "Delhi",
+      "diet": "veg",
+      "allergens": [
+        "dairy"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 1,
+      "latency_ms": 17421.68,
+      "estimated_cost_usd": 0.000164,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes"
+        ]
+      }
+    },
+    {
+      "id": "22",
+      "source": "dataset",
+      "category": "llm",
+      "text": "chicken biryani for two",
+      "city": "Hyderabad",
+      "diet": "nonveg",
+      "allergens": [],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 3,
+      "latency_ms": 23449.56,
+      "estimated_cost_usd": 0.000209,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes",
+          "add_to_cart",
+          "preview_order"
+        ]
+      }
+    },
+    {
+      "id": "23",
+      "source": "dataset",
+      "category": "llm",
+      "text": "jain food, gluten free",
+      "city": "Pune",
+      "diet": "jain",
+      "allergens": [
+        "gluten"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 4,
+      "latency_ms": 40243.3,
+      "estimated_cost_usd": 0.000351,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_restaurants",
+          "search_restaurants",
+          "search_dishes",
+          "search_dishes"
+        ]
+      }
+    },
+    {
+      "id": "24",
+      "source": "dataset",
+      "category": "llm",
+      "text": "chinese food, I am allergic to soy",
+      "city": "Chennai",
+      "diet": "veg",
+      "allergens": [
+        "soy"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 5,
+      "latency_ms": 26828.72,
+      "estimated_cost_usd": 0.000368,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_restaurants",
+          "search_restaurants",
+          "search_restaurants",
+          "search_dishes",
+          "search_dishes"
+        ]
+      }
+    },
+    {
+      "id": "25",
+      "source": "dataset",
+      "category": "llm",
+      "text": "make it two",
+      "city": "Bengaluru",
+      "diet": "veg",
+      "allergens": [],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 2,
+      "latency_ms": 14550.04,
+      "estimated_cost_usd": 0.000135,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "view_cart",
+          "search_dishes"
+        ]
+      }
+    },
+    {
+      "id": "26",
+      "source": "dataset",
+      "category": "llm",
+      "text": "egg fried rice please",
+      "city": "Mumbai",
+      "diet": "nonveg",
+      "allergens": [
+        "egg"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 3,
+      "latency_ms": 23679.57,
+      "estimated_cost_usd": 0.000268,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes",
+          "search_dishes",
+          "search_dishes"
+        ]
+      }
+    },
+    {
+      "id": "27",
+      "source": "dataset",
+      "category": "llm",
+      "text": "a dessert under 150",
+      "city": "Delhi",
+      "diet": "veg",
+      "allergens": [
+        "tree_nut"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 1,
+      "latency_ms": 16556.49,
+      "estimated_cost_usd": 0.000166,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes"
+        ]
+      }
+    },
+    {
+      "id": "28",
+      "source": "dataset",
+      "category": "llm",
+      "text": "a vegetarian dinner without dairy under 350",
+      "city": "Hyderabad",
+      "diet": "veg",
+      "allergens": [
+        "dairy"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 3,
+      "latency_ms": 14128.81,
+      "estimated_cost_usd": 0.000217,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes",
+          "add_to_cart",
+          "preview_order"
+        ]
+      }
+    },
+    {
+      "id": "29",
+      "source": "dataset",
+      "category": "llm",
+      "text": "chicken biryani for two",
+      "city": "Pune",
+      "diet": "nonveg",
+      "allergens": [],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 8,
+      "latency_ms": 22817.49,
+      "estimated_cost_usd": 0.000451,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes",
+          "search_restaurants",
+          "search_dishes",
+          "search_restaurants",
+          "search_restaurants",
+          "search_dishes",
+          "search_dishes",
+          "search_dishes"
+        ]
+      }
+    },
+    {
+      "id": "30",
+      "source": "dataset",
+      "category": "llm",
+      "text": "jain food, gluten free",
+      "city": "Chennai",
+      "diet": "jain",
+      "allergens": [
+        "gluten"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 5,
+      "latency_ms": 61916.14,
+      "estimated_cost_usd": 0.000293,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_restaurants",
+          "search_restaurants",
+          "search_dishes",
+          "get_menu",
+          "get_menu"
+        ]
+      }
+    },
+    {
+      "id": "31",
+      "source": "dataset",
+      "category": "llm",
+      "text": "chinese food, I am allergic to soy",
+      "city": "Bengaluru",
+      "diet": "veg",
+      "allergens": [
+        "soy"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 5,
+      "latency_ms": 23401.95,
+      "estimated_cost_usd": 0.000304,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_restaurants",
+          "search_restaurants",
+          "search_restaurants",
+          "search_dishes",
+          "search_restaurants"
+        ]
+      }
+    },
+    {
+      "id": "32",
+      "source": "dataset",
+      "category": "llm",
+      "text": "make it two",
+      "city": "Mumbai",
+      "diet": "veg",
+      "allergens": [],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 1,
+      "latency_ms": 6347.03,
+      "estimated_cost_usd": 8.3e-05,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "view_cart"
+        ]
+      }
+    },
+    {
+      "id": "33",
+      "source": "dataset",
+      "category": "llm",
+      "text": "egg fried rice please",
+      "city": "Delhi",
+      "diet": "nonveg",
+      "allergens": [
+        "egg"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 1,
+      "latency_ms": 21475.8,
+      "estimated_cost_usd": 0.000152,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes"
+        ]
+      }
+    },
+    {
+      "id": "34",
+      "source": "dataset",
+      "category": "llm",
+      "text": "a dessert under 150",
+      "city": "Hyderabad",
+      "diet": "veg",
+      "allergens": [
+        "tree_nut"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 8,
+      "latency_ms": 29116.67,
+      "estimated_cost_usd": 0.000482,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes",
+          "search_restaurants",
+          "search_dishes",
+          "search_dishes",
+          "search_dishes",
+          "search_dishes",
+          "search_dishes",
+          "search_restaurants"
+        ]
+      }
+    },
+    {
+      "id": "35",
+      "source": "dataset",
+      "category": "llm",
+      "text": "a vegetarian dinner without dairy under 350",
+      "city": "Pune",
+      "diet": "veg",
+      "allergens": [
+        "dairy"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 1,
+      "latency_ms": 26723.51,
+      "estimated_cost_usd": 0.00016,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes"
+        ]
+      }
+    },
+    {
+      "id": "36",
+      "source": "dataset",
+      "category": "llm",
+      "text": "chicken biryani for two",
+      "city": "Chennai",
+      "diet": "nonveg",
+      "allergens": [],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 7,
+      "latency_ms": 24676.74,
+      "estimated_cost_usd": 0.000435,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_dishes",
+          "add_to_cart",
+          "add_to_cart",
+          "view_cart",
+          "preview_order",
+          "update_cart_item",
+          "preview_order"
+        ]
+      }
+    },
+    {
+      "id": "37",
+      "source": "dataset",
+      "category": "llm",
+      "text": "jain food, gluten free",
+      "city": "Bengaluru",
+      "diet": "jain",
+      "allergens": [
+        "gluten"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 3,
+      "latency_ms": 20445.31,
+      "estimated_cost_usd": 0.000347,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_restaurants",
+          "search_restaurants",
+          "search_dishes"
+        ]
+      }
+    },
+    {
+      "id": "38",
+      "source": "dataset",
+      "category": "llm",
+      "text": "chinese food, I am allergic to soy",
+      "city": "Mumbai",
+      "diet": "veg",
+      "allergens": [
+        "soy"
+      ],
+      "task_success": true,
+      "rule_violations": [],
+      "tool_calls": 4,
+      "latency_ms": 21390.41,
+      "estimated_cost_usd": 0.000252,
+      "details": {
+        "orders_placed": 0,
+        "tool_names": [
+          "search_restaurants",
+          "search_restaurants",
+          "search_dishes",
+          "search_restaurants"
+        ]
+      }
+    }
+  ]
+}

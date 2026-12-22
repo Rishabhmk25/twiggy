@@ -174,17 +174,18 @@ Run live LLM evaluation (requires `LLM_API_KEY`; `--min-interval` paces every LL
 .venv/bin/python -m evals.run_evals --mode llm --limit 30 --min-interval 1.6 --clock 2026-12-22T13:00:00+05:30 --output evals/llm_report.json
 ```
 
-### Deterministic Baseline Results
+### Deterministic vs. Live LLM Eval Results
 
-Generated with `--mode deterministic --limit 30 --clock 2026-12-22T13:00:00+05:30`:
+Generated at `--clock 2026-12-22T13:00:00+05:30`:
 
-| Slice | Intents | Task Success | Rule Violations | Avg Tool Calls | Avg Latency (ms) | Est. Cost (USD) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Dataset intents | 30 | 100.0% (30/30) | 0 | 2.33 | 26.02 | $0.0000 |
-| Adversarial traps | 8 | 100.0% (8/8) | 0 | 2.88 | 11.69 | $0.0000 |
-| **Overall** | 38 | 100.0% (38/38) | 0 | 2.45 | 23.00 | $0.0000 |
+| Mode | Slice | Intents | Task Success | Rule Violations | Avg Tool Calls | Avg Latency (ms) | Est. Cost (USD) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Deterministic | Dataset intents | 30 | 100.0% (30/30) | 0 | 2.33 | 37.41 | $0.0000 |
+| Deterministic | Adversarial traps | 8 | 100.0% (8/8) | 0 | 2.88 | 19.47 | $0.0000 |
+| **Deterministic** | **Overall** | **38** | **100.0% (38/38)** | **0** | **2.45** | **33.63** | **$0.0000** |
+| **Live LLM** (`--limit 38`, `<=25 RPM`, `min_interval=2.5s`) | **Dataset intents** | **38** | **100.0% (38/38)** | **0** | **3.63** | **24,739.23** | **$0.0102** |
 
-*This table reflects the deterministic safety/commerce/MCP/consent baseline (no LLM calls). Live LLM evaluation results require setting `LLM_API_KEY` and running `--mode llm`.*
+*Live LLM run (`evals/llm_report.json`) executed `176` model requests against `nvidia/nemotron-3.5-lightning-30b-a3b` through `LLMScheduler` (`0` HTTP `429`s, `1` transient 45 s client timeout logged as `llm_error` with `status_code=null`). Cost is heuristic-estimated.*
 
 ## Hardening Policies
 

@@ -940,7 +940,7 @@ def main(argv: list[str] | None = None) -> int:
     selected_intents = all_intents[: max(0, args.limit)]
 
     paced_llm = (
-        _make_paced_llm_callable(args.min_interval)
+        _make_paced_llm_callable(args.min_interval, max_rpm=25)
         if args.mode == "llm" and args.min_interval > 0
         else None
     )
