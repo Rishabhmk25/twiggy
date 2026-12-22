@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ShoppingBag, X } from "lucide-react";
 import { formatINR } from "../api";
 import type { Cart, OrderPreview, Profile } from "../types";
 import DietMark from "./DietMark";
@@ -118,7 +119,7 @@ export default function CartDrawer({
             onClick={onCloseMobile}
             aria-label="Close cart"
           >
-            ✕
+            <X size={18} strokeWidth={1.8} />
           </button>
         </div>
 
@@ -310,10 +311,7 @@ export default function CartDrawer({
           ) : !cart || cart.is_empty || cart.items.length === 0 ? (
             <div className="cart-empty">
               <div className="empty-state-mark" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                  <path d="M6 7h12l1 13H5L6 7Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-                  <path d="M9 7V6a3 3 0 0 1 6 0v1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                </svg>
+                <ShoppingBag size={20} strokeWidth={1.65} />
               </div>
               <h3>Your cart is empty</h3>
               <p>

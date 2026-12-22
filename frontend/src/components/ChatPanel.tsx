@@ -6,10 +6,17 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import {
+  ArrowUp,
+  ChevronDown,
+  ChevronUp,
+  Mic,
+  MicOff,
+  Sparkles,
+} from "lucide-react";
 import { addCartItem, formatINR } from "../api";
 import type { ChatMessage, ToolTrace } from "../types";
 import DietMark, { SpiceMeter } from "./DietMark";
-import GenieEyeTracker from "./GenieEyeTracker";
 
 const STARTER_PROMPTS = [
   "Something spicy under ₹300.",
@@ -314,7 +321,11 @@ function ActivityTimeline({ traces }: { traces: ToolTrace[] }) {
               : `${traces.length} verified ${traces.length === 1 ? "step" : "steps"}`}
         </span>
         <span className="activity-toggle-label">
-          {expanded ? "Hide activity ▴" : "View activity ▾"}
+          {expanded ? (
+            <>Hide activity <ChevronUp size={13} strokeWidth={2} style={{ verticalAlign: "-2px" }} aria-hidden="true" /></>
+          ) : (
+            <>View activity <ChevronDown size={13} strokeWidth={2} style={{ verticalAlign: "-2px" }} aria-hidden="true" /></>
+          )}
         </span>
       </button>
 
@@ -467,7 +478,7 @@ export default function ChatPanel({
     <section className="chat-workspace" aria-label="Twiggy Genie chat">
       <div className="chat-topbar">
         <div className="chat-topbar-left">
-          <GenieEyeTracker size={30} thinking={streaming} variant="espresso" />
+          <Sparkles size={16} strokeWidth={2} style={{ color: "var(--accent)" }} aria-hidden="true" />
           <span className="chat-topbar-title">Genie</span>
           <span className={`chat-live-pill ${streaming ? "is-streaming" : ""}`}>
             <span className="chat-live-dot" aria-hidden="true" />
@@ -517,9 +528,6 @@ export default function ChatPanel({
       >
         {messages.length === 0 ? (
           <div className="welcome-stage">
-            <div className="welcome-eye-wrap">
-              <GenieEyeTracker size={76} thinking={streaming} variant="espresso" />
-            </div>
             <div className="welcome-plate" aria-hidden="true">
               <span>{city}</span>
               <span className="welcome-plate-dot">·</span>
@@ -730,10 +738,11 @@ export default function ChatPanel({
                 aria-label={listening ? "Stop voice input" : "Start voice input"}
                 title={listening ? "Listening…" : "Voice input"}
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" strokeWidth="1.8" />
-                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                </svg>
+                {listening ? (
+                  <MicOff size={16} strokeWidth={1.9} aria-hidden="true" />
+                ) : (
+                  <Mic size={16} strokeWidth={1.9} aria-hidden="true" />
+                )}
               </button>
             )}
             {streaming ? (
@@ -751,9 +760,7 @@ export default function ChatPanel({
                 disabled={!input.trim()}
                 aria-label="Send message"
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M12 19V5M6 11l6-6 6 6" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                <ArrowUp size={17} strokeWidth={2.2} aria-hidden="true" />
               </button>
             )}
           </div>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Receipt } from "lucide-react";
 import { canCancelStatus, formatINR, formatOrderStatus } from "../api";
 import type { Order } from "../types";
 
@@ -71,10 +72,7 @@ export default function OrdersView({
       {orders.length === 0 ? (
         <div className="editorial-empty">
           <div className="empty-state-mark" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-              <path d="M6 4h12v16l-2.5-1.5L13 20l-2.5-1.5L8 20l-2-1.5V4Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-              <path d="M9 9h6M9 13h4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
+            <Receipt size={20} strokeWidth={1.65} />
           </div>
           <h3>No orders yet</h3>
           <p>

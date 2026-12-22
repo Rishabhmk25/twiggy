@@ -1,4 +1,13 @@
 import { useState } from "react";
+import {
+  LogOut,
+  MessageSquare,
+  Plus,
+  Receipt,
+  SlidersHorizontal,
+  UtensilsCrossed,
+  X,
+} from "lucide-react";
 import type { Profile } from "../types";
 import DietMark from "./DietMark";
 
@@ -74,7 +83,7 @@ export default function Sidebar({
             onClick={onCloseMobile}
             aria-label="Close navigation menu"
           >
-            ✕
+            <X size={18} strokeWidth={1.8} />
           </button>
         </div>
 
@@ -112,9 +121,7 @@ export default function Sidebar({
                 }
               }}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              </svg>
+              <Plus size={16} strokeWidth={2} aria-hidden="true" />
               <span>New conversation</span>
             </button>
           )}
@@ -127,9 +134,7 @@ export default function Sidebar({
             aria-current={activeView === "chat" ? "page" : undefined}
             onClick={() => go("chat")}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M4 12a8 8 0 0 1 16 0c0 4.4-3.6 8-8 8a8 8 0 0 1-3.6-.85L4 20l1.1-3.8A7.9 7.9 0 0 1 4 12Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-            </svg>
+            <MessageSquare size={17} strokeWidth={1.75} aria-hidden="true" />
             <span>Genie chat</span>
           </button>
 
@@ -139,10 +144,7 @@ export default function Sidebar({
             aria-current={activeView === "explore" ? "page" : undefined}
             onClick={() => go("explore")}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M4 13h16a8 8 0 0 1-16 0Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-              <path d="M9 7c0 1.4-1 2.1-1 3.2M14.5 5.5c0 1.7-1 2.4-1 3.7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-            </svg>
+            <UtensilsCrossed size={17} strokeWidth={1.75} aria-hidden="true" />
             <span>Explore restaurants</span>
           </button>
 
@@ -152,10 +154,7 @@ export default function Sidebar({
             aria-current={activeView === "orders" ? "page" : undefined}
             onClick={() => go("orders")}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M6 4h12v16l-2.5-1.5L13 20l-2.5-1.5L8 20l-2-1.5V4Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-              <path d="M9 9h6M9 13h4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-            </svg>
+            <Receipt size={17} strokeWidth={1.75} aria-hidden="true" />
             <span>Your orders</span>
             {orderCount > 0 && <span className="nav-count">{orderCount}</span>}
           </button>
@@ -166,10 +165,7 @@ export default function Sidebar({
             aria-current={activeView === "preferences" ? "page" : undefined}
             onClick={() => go("preferences")}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <circle cx="12" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.7" />
-              <path d="M5 20a7 7 0 0 1 14 0" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-            </svg>
+            <SlidersHorizontal size={17} strokeWidth={1.75} aria-hidden="true" />
             <span>Saved preferences</span>
           </button>
         </nav>
@@ -236,6 +232,7 @@ export default function Sidebar({
                 }}
               >
                 Sign out
+                <LogOut size={12} strokeWidth={2} style={{ marginLeft: 4, verticalAlign: "-2px" }} aria-hidden="true" />
               </button>
             )}
           </div>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Menu } from "lucide-react";
 import {
   clearStoredToken,
   cancelOrder,
@@ -601,9 +602,7 @@ export default function App() {
           aria-label="Open navigation menu"
           onClick={() => setSidebarMobileOpen(true)}
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
-          </svg>
+          <Menu size={20} strokeWidth={1.9} aria-hidden="true" />
         </button>
         <span className="mobile-wordmark">
           twiggy<span className="wordmark-light">genie</span>
