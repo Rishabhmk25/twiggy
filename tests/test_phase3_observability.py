@@ -38,6 +38,30 @@ def test_audit_log_redacts_secrets_prompts_and_tokens(caplog):
     assert "tok-secret" not in caplog.records[0].getMessage()
 
 
+def test_audit_log_redacts_nested_mappings_and_lists(caplog):
+    with caplog.at_level(logging.INFO, logger="twiggy.audit"):
+        audit_log.log_event(
+            "nested_event",
+            meta={
+                "ok": "visible",
+                "authorization": "Bearer top-secret",
+                "items": [{"password": "pw-123", "safe": 1}, {"prompt": "hidden"}],
+            },
+        )
+
+    assert len(caplog.records) == 1
+    raw = caplog.records[0].getMessage()
+    payload = json.loads(raw)
+    assert payload["meta"]["ok"] == "visible"
+    assert payload["meta"]["authorization"] == "[REDACTED]"
+    assert payload["meta"]["items"][0]["password"] == "[REDACTED]"
+    assert payload["meta"]["items"][0]["safe"] == 1
+    assert payload["meta"]["items"][1]["prompt"] == "[REDACTED]"
+    assert "top-secret" not in raw
+    assert "pw-123" not in raw
+    assert "hidden" not in raw
+
+
 def test_sse_error_does_not_leak_raw_exception_text(tmp_path: Path, caplog):
     engine = create_engine(
         f"sqlite:///{tmp_path}/sse_err.db",

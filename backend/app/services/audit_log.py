@@ -27,13 +27,23 @@ _FORBIDDEN_KEYS: frozenset[str] = frozenset(
 )
 
 
+def _sanitize_value(value: Any) -> Any:
+    if isinstance(value, dict):
+        return _sanitize_fields(value)
+    if isinstance(value, list):
+        return [_sanitize_value(item) for item in value]
+    if isinstance(value, tuple):
+        return [_sanitize_value(item) for item in value]
+    return value
+
+
 def _sanitize_fields(fields: dict[str, Any]) -> dict[str, Any]:
     clean: dict[str, Any] = {}
     for key, value in fields.items():
-        if key.lower() in _FORBIDDEN_KEYS:
+        if isinstance(key, str) and key.lower() in _FORBIDDEN_KEYS:
             clean[key] = "[REDACTED]"
         else:
-            clean[key] = value
+            clean[key] = _sanitize_value(value)
     return clean
 
 
