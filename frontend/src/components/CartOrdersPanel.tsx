@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import {
   canCancelStatus,
   formatINR,
@@ -19,6 +19,8 @@ interface CartOrdersPanelProps {
   ordersLoading: boolean;
   actionError: string | null;
   actionNotice: string | null;
+  onDismissError?: () => void;
+  onDismissNotice?: () => void;
   autoRefreshOrders: boolean;
   onToggleAutoRefresh: () => void;
   onUpdateQty: (dishId: string, quantity: number) => void;
@@ -62,6 +64,8 @@ export default function CartOrdersPanel({
   ordersLoading,
   actionError,
   actionNotice,
+  onDismissError,
+  onDismissNotice,
   autoRefreshOrders,
   onToggleAutoRefresh,
   onUpdateQty,
@@ -77,12 +81,14 @@ export default function CartOrdersPanel({
   const [checkedForId, setCheckedForId] = useState<string | null>(null);
   const [confirmClearCart, setConfirmClearCart] = useState(false);
   const [confirmCancelOrderId, setConfirmCancelOrderId] = useState<string | null>(null);
+  const [showCartDuringPreview, setShowCartDuringPreview] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(() =>
     computeRemainingSeconds(preview?.expires_at),
   );
 
   useEffect(() => {
     setRemainingSeconds(computeRemainingSeconds(preview?.expires_at));
+    setShowCartDuringPreview(false);
     if (!preview?.expires_at) return;
     const id = window.setInterval(() => {
       setRemainingSeconds(computeRemainingSeconds(preview.expires_at));
@@ -112,14 +118,40 @@ export default function CartOrdersPanel({
     onConfirmOrder(preview.confirmation_id, isHighValue);
   }
 
+  function handleSideTabKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    const order: SideTab[] = ["cart", "orders", "browse"];
+    const idx = order.indexOf(activeTab);
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      onTabChange(order[(idx + 1) % order.length]);
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      onTabChange(order[(idx - 1 + order.length) % order.length]);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      onTabChange(order[0]);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      onTabChange(order[order.length - 1]);
+    }
+  }
+
   return (
     <aside className="panel side-panel" aria-label="Cart, Preview, and Orders">
       <div className="panel-header panel-header-tabs">
-        <div className="tabs" role="tablist" aria-label="Order workspace tabs">
+        <div
+          className="tabs"
+          role="tablist"
+          aria-label="Order workspace tabs"
+          onKeyDown={handleSideTabKeyDown}
+        >
           <button
             type="button"
+            id="side-tab-cart"
             role="tab"
             aria-selected={activeTab === "cart"}
+            aria-controls="side-panel-cart"
+            tabIndex={activeTab === "cart" ? 0 : -1}
             className={`tab-btn ${activeTab === "cart" ? "tab-active" : ""}`}
             onClick={() => onTabChange("cart")}
           >
@@ -134,8 +166,11 @@ export default function CartOrdersPanel({
           </button>
           <button
             type="button"
+            id="side-tab-orders"
             role="tab"
             aria-selected={activeTab === "orders"}
+            aria-controls="side-panel-orders"
+            tabIndex={activeTab === "orders" ? 0 : -1}
             className={`tab-btn ${activeTab === "orders" ? "tab-active" : ""}`}
             onClick={() => onTabChange("orders")}
           >
@@ -143,8 +178,11 @@ export default function CartOrdersPanel({
           </button>
           <button
             type="button"
+            id="side-tab-browse"
             role="tab"
             aria-selected={activeTab === "browse"}
+            aria-controls="side-panel-browse"
+            tabIndex={activeTab === "browse" ? 0 : -1}
             className={`tab-btn ${activeTab === "browse" ? "tab-active" : ""}`}
             onClick={() => onTabChange("browse")}
           >
@@ -155,18 +193,43 @@ export default function CartOrdersPanel({
 
       <div className="side-body">
         {actionError && (
-          <div className="alert alert-error" role="alert">
-            {actionError}
+          <div className="alert alert-error alert-dismissible" role="alert">
+            <span>{actionError}</span>
+            {onDismissError && (
+              <button
+                type="button"
+                className="alert-close"
+                aria-label="Dismiss error"
+                onClick={onDismissError}
+              >
+                ×
+              </button>
+            )}
           </div>
         )}
         {actionNotice && (
-          <div className="alert alert-success" role="status">
-            {actionNotice}
+          <div className="alert alert-success alert-dismissible" role="status">
+            <span>{actionNotice}</span>
+            {onDismissNotice && (
+              <button
+                type="button"
+                className="alert-close"
+                aria-label="Dismiss notice"
+                onClick={onDismissNotice}
+              >
+                ×
+              </button>
+            )}
           </div>
         )}
 
         {activeTab === "cart" && (
-          <div className="cart-view">
+          <div
+            id="side-panel-cart"
+            role="tabpanel"
+            aria-labelledby="side-tab-cart"
+            className="cart-view"
+          >
             {/* Active Order Preview Card */}
             {preview && (
               <div className={`preview-card ${isHighValue ? "preview-high-value" : ""}`}>
@@ -317,8 +380,16 @@ export default function CartOrdersPanel({
               </div>
             )}
 
-            {/* Live Cart */}
-            {cartLoading && !cart ? (
+            {/* Live Cart (collapsed behind toggle while preview is active to avoid duplicating items) */}
+            {preview && !showCartDuringPreview && cart && !cart.is_empty ? (
+              <button
+                type="button"
+                className="btn btn-secondary btn-block btn-sm"
+                onClick={() => setShowCartDuringPreview(true)}
+              >
+                Edit cart (cancels preview)
+              </button>
+            ) : cartLoading && !cart ? (
               <p className="empty-inline">Loading cart…</p>
             ) : !cart || cart.is_empty || cart.items.length === 0 ? (
               <div className="empty-state">
@@ -490,7 +561,12 @@ export default function CartOrdersPanel({
         )}
 
         {activeTab === "orders" && (
-          <div className="orders-view">
+          <div
+            id="side-panel-orders"
+            role="tabpanel"
+            aria-labelledby="side-tab-orders"
+            className="orders-view"
+          >
             <div className="orders-toolbar">
               <label className="checkbox-inline">
                 <input
@@ -662,10 +738,16 @@ export default function CartOrdersPanel({
         )}
 
         {activeTab === "browse" && (
-          <BrowseTab
-            onCartChanged={onCartChanged}
-            onViewCart={() => onTabChange("cart")}
-          />
+          <div
+            id="side-panel-browse"
+            role="tabpanel"
+            aria-labelledby="side-tab-browse"
+          >
+            <BrowseTab
+              onCartChanged={onCartChanged}
+              onViewCart={() => onTabChange("cart")}
+            />
+          </div>
         )}
       </div>
     </aside>

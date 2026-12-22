@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { formatINR } from "../api";
 import type { ChatMessage, ToolTrace } from "../types";
 
@@ -101,6 +108,68 @@ function ToolTraceBadge({ trace }: { trace: ToolTrace }) {
       )}
     </div>
   );
+}
+
+function renderInlineMarkdown(text: string): ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return <strong key={idx}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code key={idx} className="inline-code">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return part;
+  });
+}
+
+function SafeMarkdown({ content }: { content: string }) {
+  const lines = content.split("\n");
+  const blocks: ReactNode[] = [];
+  let listItems: string[] = [];
+
+  function flushList(keyPrefix: number) {
+    if (listItems.length === 0) return;
+    blocks.push(
+      <ul key={`list-${keyPrefix}`} className="md-list">
+        {listItems.map((item, i) => (
+          <li key={i}>{renderInlineMarkdown(item)}</li>
+        ))}
+      </ul>,
+    );
+    listItems = [];
+  }
+
+  lines.forEach((line, idx) => {
+    const bulletMatch = line.match(/^\s*[-*]\s+(.*)$/);
+    if (bulletMatch) {
+      listItems.push(bulletMatch[1]);
+      return;
+    }
+    flushList(idx);
+    if (line.trim() === "") {
+      return;
+    }
+    blocks.push(
+      <p key={`p-${idx}`} className="md-p">
+        {renderInlineMarkdown(line)}
+      </p>,
+    );
+  });
+  flushList(lines.length);
+
+  return <div className="msg-text md-content">{blocks}</div>;
+}
+
+function formatMessageTime(iso?: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
 function safeStringify(value: unknown): string {
@@ -266,7 +335,7 @@ export default function ChatPanel({
                 {(msg.content || (msg.role === "assistant" && streaming)) && (
                   <div className="msg-bubble">
                     {msg.content ? (
-                      <span className="msg-text">{msg.content}</span>
+                      <SafeMarkdown content={msg.content} />
                     ) : (
                       <span className="typing-dots" aria-label="Thinking">
                         <span />
@@ -275,6 +344,12 @@ export default function ChatPanel({
                       </span>
                     )}
                   </div>
+                )}
+
+                {msg.timestamp && formatMessageTime(msg.timestamp) && (
+                  <time className="msg-time" dateTime={msg.timestamp}>
+                    {formatMessageTime(msg.timestamp)}
+                  </time>
                 )}
 
                 {msg.preview && (
@@ -322,6 +397,19 @@ export default function ChatPanel({
         )}
         <div ref={endRef} />
       </div>
+
+      {!stickToBottom && messages.length > 0 && (
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm jump-latest-btn"
+          onClick={() => {
+            setStickToBottom(true);
+            endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+          }}
+        >
+          ↓ Jump to latest
+        </button>
+      )}
 
       <div className="chat-composer-wrap">
         {messages.length > 0 && (

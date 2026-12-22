@@ -195,7 +195,9 @@ export async function fetchRestaurantMenu(
 
 export interface DishQuery {
   query?: string;
+  cuisine?: string;
   max_price?: number;
+  max_eta?: number;
   max_spice?: number;
   open_now_only?: boolean;
 }
@@ -205,8 +207,12 @@ export async function fetchDishes(
 ): Promise<DishSearchResponse> {
   const qs = new URLSearchParams();
   if (params.query) qs.set("query", params.query);
+  if (params.cuisine) qs.set("cuisine", params.cuisine);
   if (params.max_price != null && params.max_price > 0) {
     qs.set("max_price", String(params.max_price));
+  }
+  if (params.max_eta != null && params.max_eta > 0) {
+    qs.set("max_eta", String(params.max_eta));
   }
   if (params.max_spice != null) qs.set("max_spice", String(params.max_spice));
   if (params.open_now_only) qs.set("open_now_only", "true");

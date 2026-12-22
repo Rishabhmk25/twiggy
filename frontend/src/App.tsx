@@ -103,6 +103,7 @@ export default function App() {
   const [streaming, setStreaming] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const sidePanelRef = useRef<HTMLDivElement | null>(null);
+  const [confirmDemoSignOut, setConfirmDemoSignOut] = useState(false);
 
   function scrollSidePanelOnMobile() {
     if (typeof window !== "undefined" && window.innerWidth <= 960) {
@@ -119,6 +120,13 @@ export default function App() {
   const [autoRefreshOrders, setAutoRefreshOrders] = useState(true);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+
+  // Auto-dismiss transient success notices after 4s
+  useEffect(() => {
+    if (!actionNotice) return;
+    const t = window.setTimeout(() => setActionNotice(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [actionNotice]);
 
   // Health check polling
   useEffect(() => {
@@ -620,13 +628,41 @@ export default function App() {
                 >
                   Profile
                 </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={handleSignOut}
-                >
-                  Sign out
-                </button>
+                {userLabel === "Quick Demo" && confirmDemoSignOut ? (
+                  <div className="inline-confirm" role="group" aria-label="Confirm leaving Quick Demo">
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      onClick={() => {
+                        setConfirmDemoSignOut(false);
+                        handleSignOut();
+                      }}
+                    >
+                      Leave demo
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => setConfirmDemoSignOut(false)}
+                    >
+                      Stay
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => {
+                      if (userLabel === "Quick Demo") {
+                        setConfirmDemoSignOut(true);
+                      } else {
+                        handleSignOut();
+                      }
+                    }}
+                  >
+                    Sign out
+                  </button>
+                )}
               </>
             )}
           </div>
@@ -643,7 +679,14 @@ export default function App() {
           <AuthGate onAuthenticated={handleAuthenticated} />
         </main>
       ) : (
-        <main className="workspace-grid">
+        <>
+          {health === "error" && (
+            <div className="alert alert-error workspace-offline-banner" role="alert">
+              API is unreachable right now. Chat and ordering actions may fail
+              until connection returns.
+            </div>
+          )}
+          <main className="workspace-grid">
           <ChatPanel
             messages={messages}
             streaming={streaming}
@@ -666,6 +709,8 @@ export default function App() {
             activeTab={sideTab}
             onTabChange={(tab) => {
               setSideTab(tab);
+              setActionNotice(null);
+              setActionError(null);
               if (tab === "orders") void refreshOrders();
               if (tab === "cart") void refreshCart();
             }}
@@ -676,6 +721,8 @@ export default function App() {
             ordersLoading={ordersLoading}
             actionError={actionError}
             actionNotice={actionNotice}
+            onDismissError={() => setActionError(null)}
+            onDismissNotice={() => setActionNotice(null)}
             autoRefreshOrders={autoRefreshOrders}
             onToggleAutoRefresh={() => setAutoRefreshOrders((v) => !v)}
             onUpdateQty={(dishId, qty) => void handleUpdateQty(dishId, qty)}
@@ -691,6 +738,7 @@ export default function App() {
           />
           </div>
         </main>
+        </>
       )}
 
       {profileModalOpen && profile && (

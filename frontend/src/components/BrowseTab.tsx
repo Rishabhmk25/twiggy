@@ -69,6 +69,11 @@ export default function BrowseTab({ onCartChanged, onViewCart }: BrowseTabProps)
   const [mode, setMode] = useState<BrowseMode>("restaurants");
   const [query, setQuery] = useState("");
   const [openOnly, setOpenOnly] = useState(true);
+  const [showFilters, setShowFilters] = useState(false);
+  const [cuisine, setCuisine] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [maxEta, setMaxEta] = useState("");
+  const [maxSpice, setMaxSpice] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -86,6 +91,10 @@ export default function BrowseTab({ onCartChanged, onViewCart }: BrowseTabProps)
 
   async function loadBrowse(searchText?: string) {
     const q = (searchText ?? query).trim() || undefined;
+    const c = cuisine.trim() || undefined;
+    const priceVal = maxPrice.trim() ? Number(maxPrice) : undefined;
+    const etaVal = maxEta.trim() ? Number(maxEta) : undefined;
+    const spiceVal = maxSpice.trim() ? Number(maxSpice) : undefined;
     setLoading(true);
     setError(null);
     setNotice(null);
@@ -93,12 +102,22 @@ export default function BrowseTab({ onCartChanged, onViewCart }: BrowseTabProps)
       if (mode === "restaurants") {
         const res = await fetchRestaurants({
           query: q,
+          cuisine: c,
+          max_price: priceVal && priceVal > 0 ? priceVal : undefined,
+          max_eta: etaVal && etaVal > 0 ? etaVal : undefined,
           open_now_only: openOnly,
         });
         setRestaurants(res.restaurants);
       } else {
         const res = await fetchDishes({
           query: q,
+          cuisine: c,
+          max_price: priceVal && priceVal > 0 ? priceVal : undefined,
+          max_eta: etaVal && etaVal > 0 ? etaVal : undefined,
+          max_spice:
+            spiceVal !== undefined && Number.isFinite(spiceVal) && spiceVal >= 0
+              ? spiceVal
+              : undefined,
           open_now_only: openOnly,
         });
         setDishes(res.dishes);
@@ -296,7 +315,58 @@ export default function BrowseTab({ onCartChanged, onViewCart }: BrowseTabProps)
         <button type="submit" className="btn btn-secondary btn-sm">
           Search
         </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          aria-expanded={showFilters}
+          onClick={() => setShowFilters((v) => !v)}
+        >
+          {showFilters ? "Hide filters" : "Filters"}
+        </button>
       </form>
+
+      {showFilters && (
+        <div className="browse-filters">
+          <input
+            type="text"
+            className="field-input field-input-sm"
+            aria-label="Filter by cuisine"
+            placeholder="Cuisine (e.g. South Indian)"
+            value={cuisine}
+            onChange={(e) => setCuisine(e.target.value)}
+          />
+          <input
+            type="number"
+            min={1}
+            className="field-input field-input-sm"
+            aria-label="Maximum price in rupees"
+            placeholder="Max ₹"
+            value={maxPrice}
+            onChange={(e) => setMaxPrice(e.target.value)}
+          />
+          <input
+            type="number"
+            min={1}
+            className="field-input field-input-sm"
+            aria-label="Maximum ETA in minutes"
+            placeholder="Max ETA (m)"
+            value={maxEta}
+            onChange={(e) => setMaxEta(e.target.value)}
+          />
+          {mode === "dishes" && (
+            <input
+              type="number"
+              min={0}
+              max={5}
+              className="field-input field-input-sm"
+              aria-label="Maximum spice level (0 to 5)"
+              placeholder="Max spice 0–5"
+              value={maxSpice}
+              onChange={(e) => setMaxSpice(e.target.value)}
+            />
+          )}
+        </div>
+      )}
 
       {error && <div className="alert alert-error">{error}</div>}
       {notice && (
@@ -319,9 +389,34 @@ export default function BrowseTab({ onCartChanged, onViewCart }: BrowseTabProps)
       ) : mode === "restaurants" ? (
         <div className="browse-list">
           {restaurants.length === 0 ? (
-            <p className="empty-inline">
-              No restaurants matched your filters.
-            </p>
+            <div className="empty-recovery">
+              <p className="empty-inline">
+                No restaurants matched your filters.
+              </p>
+              <div className="empty-recovery-actions">
+                {query.trim() && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      setQuery("");
+                      void loadBrowse("");
+                    }}
+                  >
+                    Clear search
+                  </button>
+                )}
+                {openOnly && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setOpenOnly(false)}
+                  >
+                    Include closed restaurants
+                  </button>
+                )}
+              </div>
+            </div>
           ) : (
             restaurants.map((r) => (
               <div key={r.id} className="browse-item">
@@ -354,7 +449,32 @@ export default function BrowseTab({ onCartChanged, onViewCart }: BrowseTabProps)
       ) : (
         <div className="browse-list">
           {dishes.length === 0 ? (
-            <p className="empty-inline">No dishes matched your filters.</p>
+            <div className="empty-recovery">
+              <p className="empty-inline">No dishes matched your filters.</p>
+              <div className="empty-recovery-actions">
+                {query.trim() && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      setQuery("");
+                      void loadBrowse("");
+                    }}
+                  >
+                    Clear search
+                  </button>
+                )}
+                {openOnly && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setOpenOnly(false)}
+                  >
+                    Include closed restaurants
+                  </button>
+                )}
+              </div>
+            </div>
           ) : (
             dishes.map((d) => (
               <div key={d.id} className="browse-item">

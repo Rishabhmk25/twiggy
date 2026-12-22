@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { createEvalToken, loginUser, registerUser } from "../api";
 import {
   DIET_OPTIONS,
@@ -39,24 +39,49 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
     setError(null);
   }
 
-  function parsedBudget(): number | null {
+  function handleTabKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    const order: AuthTab[] = ["demo", "login", "register"];
+    const idx = order.indexOf(tab);
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      switchTab(order[(idx + 1) % order.length]);
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      switchTab(order[(idx - 1 + order.length) % order.length]);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      switchTab(order[0]);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      switchTab(order[order.length - 1]);
+    }
+  }
+
+  function validateBudget(): { ok: true; value: number | null } | { ok: false; message: string } {
     const trimmed = budget.trim();
-    if (!trimmed) return null;
+    if (!trimmed) return { ok: true, value: null };
     const n = Number(trimmed);
-    if (!Number.isFinite(n) || n <= 0) return null;
-    return Math.round(n);
+    if (!Number.isFinite(n) || n <= 0) {
+      return { ok: false, message: "Default budget must be a positive number." };
+    }
+    return { ok: true, value: Math.round(n) };
   }
 
   async function handleDemoSubmit(e: FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setError(null);
+    const budgetCheck = validateBudget();
+    if (!budgetCheck.ok) {
+      setError(budgetCheck.message);
+      return;
+    }
+    setBusy(true);
     try {
       const res = await createEvalToken({
         city,
         diet,
         allergens,
-        default_budget: parsedBudget(),
+        default_budget: budgetCheck.value,
       });
       onAuthenticated({
         token: res.token,
@@ -90,8 +115,13 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
 
   async function handleRegisterSubmit(e: FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setError(null);
+    const budgetCheck = validateBudget();
+    if (!budgetCheck.ok) {
+      setError(budgetCheck.message);
+      return;
+    }
+    setBusy(true);
     try {
       const res = await registerUser({
         email: email.trim(),
@@ -100,7 +130,7 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
         diet,
         allergens,
         address: address.trim() || null,
-        default_budget: parsedBudget(),
+        default_budget: budgetCheck.value,
       });
       onAuthenticated({
         token: res.token,
@@ -128,11 +158,19 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
           </p>
         </div>
 
-        <div className="tabs tabs-fill" role="tablist" aria-label="Authentication mode">
+        <div
+          className="tabs tabs-fill"
+          role="tablist"
+          aria-label="Authentication mode"
+          onKeyDown={handleTabKeyDown}
+        >
           <button
             type="button"
+            id="auth-tab-demo"
             role="tab"
             aria-selected={tab === "demo"}
+            aria-controls="auth-panel-demo"
+            tabIndex={tab === "demo" ? 0 : -1}
             className={`tab-btn ${tab === "demo" ? "tab-active" : ""}`}
             onClick={() => switchTab("demo")}
           >
@@ -140,8 +178,11 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
           </button>
           <button
             type="button"
+            id="auth-tab-login"
             role="tab"
             aria-selected={tab === "login"}
+            aria-controls="auth-panel-login"
+            tabIndex={tab === "login" ? 0 : -1}
             className={`tab-btn ${tab === "login" ? "tab-active" : ""}`}
             onClick={() => switchTab("login")}
           >
@@ -149,8 +190,11 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
           </button>
           <button
             type="button"
+            id="auth-tab-register"
             role="tab"
             aria-selected={tab === "register"}
+            aria-controls="auth-panel-register"
+            tabIndex={tab === "register" ? 0 : -1}
             className={`tab-btn ${tab === "register" ? "tab-active" : ""}`}
             onClick={() => switchTab("register")}
           >
@@ -165,7 +209,13 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
         )}
 
         {tab === "demo" && (
-          <form className="auth-form" onSubmit={handleDemoSubmit}>
+          <form
+            id="auth-panel-demo"
+            role="tabpanel"
+            aria-labelledby="auth-tab-demo"
+            className="auth-form"
+            onSubmit={handleDemoSubmit}
+          >
             <div className="field-row">
               <div className="field">
                 <label htmlFor="demo-city">City</label>
@@ -231,14 +281,25 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
             >
               {busy ? "Starting demo session…" : "Start Exploring with Genie →"}
             </button>
-            <p className="auth-footnote">
-              Creates an isolated sandbox session via <code>/api/eval/token</code>.
-            </p>
+            <details className="auth-dev-note">
+              <summary>Developer / Evaluator note</summary>
+              <p>
+                Starts an isolated temporary sandbox account with a Bearer token
+                via <code>POST /api/eval/token</code> using your selected city
+                centre as the delivery location.
+              </p>
+            </details>
           </form>
         )}
 
         {tab === "login" && (
-          <form className="auth-form" onSubmit={handleLoginSubmit}>
+          <form
+            id="auth-panel-login"
+            role="tabpanel"
+            aria-labelledby="auth-tab-login"
+            className="auth-form"
+            onSubmit={handleLoginSubmit}
+          >
             <div className="field">
               <label htmlFor="login-email">Email</label>
               <input
@@ -276,106 +337,121 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
         )}
 
         {tab === "register" && (
-          <form className="auth-form" onSubmit={handleRegisterSubmit}>
-            <div className="field-row">
-              <div className="field">
-                <label htmlFor="reg-email">Email</label>
-                <input
-                  id="reg-email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  className="field-input"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
+          <form
+            id="auth-panel-register"
+            role="tabpanel"
+            aria-labelledby="auth-tab-register"
+            className="auth-form"
+            onSubmit={handleRegisterSubmit}
+          >
+            <fieldset className="form-section">
+              <legend className="form-section-legend">Account</legend>
+              <div className="field-row">
+                <div className="field">
+                  <label htmlFor="reg-email">Email</label>
+                  <input
+                    id="reg-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    className="field-input"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="reg-password">Password (min 6 chars)</label>
+                  <input
+                    id="reg-password"
+                    type="password"
+                    required
+                    minLength={6}
+                    autoComplete="new-password"
+                    className="field-input"
+                    placeholder="••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </div>
               </div>
-              <div className="field">
-                <label htmlFor="reg-password">Password (min 6 chars)</label>
-                <input
-                  id="reg-password"
-                  type="password"
-                  required
-                  minLength={6}
-                  autoComplete="new-password"
-                  className="field-input"
-                  placeholder="••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </div>
-            </div>
+            </fieldset>
 
-            <div className="field-row">
-              <div className="field">
-                <label htmlFor="reg-city">City</label>
-                <select
-                  id="reg-city"
-                  className="field-input"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                >
-                  {SUPPORTED_CITIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="field">
-                <label htmlFor="reg-budget">Default budget (₹, optional)</label>
-                <input
-                  id="reg-budget"
-                  type="number"
-                  min={1}
-                  step={10}
-                  className="field-input"
-                  placeholder="e.g. 500"
-                  value={budget}
-                  onChange={(e) => setBudget(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="field">
-              <label htmlFor="reg-address">Delivery address (optional)</label>
-              <input
-                id="reg-address"
-                type="text"
-                className="field-input"
-                placeholder="Flat, street, landmark…"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-              />
-            </div>
-
-            <div className="field">
-              <span className="field-label">Diet preference</span>
-              <div className="diet-grid" role="group" aria-label="Diet preference">
-                {DIET_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`diet-pill ${diet === opt.value ? "diet-pill-active" : ""}`}
-                    onClick={() => setDiet(opt.value)}
-                    aria-pressed={diet === opt.value}
+            <fieldset className="form-section">
+              <legend className="form-section-legend">Delivery</legend>
+              <div className="field-row">
+                <div className="field">
+                  <label htmlFor="reg-city">City</label>
+                  <select
+                    id="reg-city"
+                    className="field-input"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
                   >
-                    <strong>{opt.label}</strong>
-                    <span>{opt.hint}</span>
-                  </button>
-                ))}
+                    {SUPPORTED_CITIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="reg-budget">Default budget (₹, optional)</label>
+                  <input
+                    id="reg-budget"
+                    type="number"
+                    min={1}
+                    step={10}
+                    className="field-input"
+                    placeholder="e.g. 500"
+                    value={budget}
+                    onChange={(e) => setBudget(e.target.value)}
+                  />
+                </div>
               </div>
-            </div>
 
-            <div className="field">
-              <span className="field-label">Allergens to strictly exclude</span>
-              <AllergenSelector
-                selected={allergens}
-                onChange={setAllergens}
-                idPrefix="reg-allergen"
-              />
-            </div>
+              <div className="field">
+                <label htmlFor="reg-address">Delivery address (optional)</label>
+                <input
+                  id="reg-address"
+                  type="text"
+                  className="field-input"
+                  placeholder="Flat, street, landmark…"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                />
+              </div>
+            </fieldset>
+
+            <fieldset className="form-section">
+              <legend className="form-section-legend">Safety preferences</legend>
+              <div className="field">
+                <span className="field-label">Diet preference</span>
+                <div className="diet-grid" role="group" aria-label="Diet preference">
+                  {DIET_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      className={`diet-pill ${diet === opt.value ? "diet-pill-active" : ""}`}
+                      onClick={() => setDiet(opt.value)}
+                      aria-pressed={diet === opt.value}
+                    >
+                      <strong>{opt.label}</strong>
+                      <span>{opt.hint}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="field">
+                <span className="field-label">Allergens to strictly exclude</span>
+                <AllergenSelector
+                  selected={allergens}
+                  onChange={setAllergens}
+                  idPrefix="reg-allergen"
+                />
+              </div>
+            </fieldset>
 
             <button
               type="submit"
