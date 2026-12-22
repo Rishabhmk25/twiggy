@@ -147,7 +147,22 @@ class LLMScheduler:
         on_status: Callable[[int, int], None] | None = None,
     ) -> httpx.Response:
         """Run a single LLM HTTP request under global pacing and safe retry policy."""
-        with self._inflight_lock:
+        if deadline is None:
+            acquired = self._inflight_lock.acquire()
+        else:
+            remaining = deadline - self._clock()
+            if remaining <= 0:
+                raise LLMRateLimitError(
+                    "The assistant reached its time limit for this turn. Please try a simpler request.",
+                    status_code=504,
+                )
+            acquired = self._inflight_lock.acquire(timeout=remaining)
+        if not acquired:
+            raise LLMRateLimitError(
+                "The assistant is busy and timed out waiting for capacity. Please try again shortly.",
+                status_code=429,
+            )
+        try:
             last_status: int | None = None
             for attempt in range(self.max_retries + 1):
                 if deadline is not None and self._clock() >= deadline:
@@ -219,6 +234,8 @@ class LLMScheduler:
                 "The assistant model is temporarily unavailable. Please try again shortly.",
                 status_code=last_status,
             )
+        finally:
+            self._inflight_lock.release()
 
 
 default_llm_scheduler = LLMScheduler()

@@ -204,3 +204,19 @@ def test_chat_endpoint_rate_limited_per_user(tmp_path: Path, monkeypatch):
     finally:
         chat_user_limiter.reset()
         engine.dispose()
+
+
+def test_scheduler_held_lock_times_out_at_deadline():
+    sched = LLMScheduler(max_rpm=30, min_interval_seconds=0.0)
+    assert sched._inflight_lock.acquire(blocking=False)
+    try:
+        t0 = time.monotonic()
+        with pytest.raises(LLMRateLimitError):
+            sched.execute(lambda: _resp(200), deadline=t0 + 0.15)
+        elapsed = time.monotonic() - t0
+        assert 0.10 <= elapsed < 1.0
+        # Lock must NOT have been released by the timed-out waiter
+        assert sched._inflight_lock.locked()
+    finally:
+        sched._inflight_lock.release()
+
