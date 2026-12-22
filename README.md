@@ -6,10 +6,10 @@ For deep design details, data model constraints, and the safety walkthrough Q&A,
 
 ## Overview
 
-- **Shared service layer** (`backend/app/services/search.py`, `commerce.py`, `hours.py`, `eta.py`): enforces fail-closed diet/allergen filtering, `min_spice` / `max_spice` filtering, integer INR pricing, IST opening hours (with overnight wraparound), single-restaurant carts, hard `max_budget` caps, snapshot-bound `confirmation_id`s, atomic order placement, and `> ₹2,000` double confirmation.
+- **Shared service layer** (`backend/app/services/search.py`, `commerce.py`, `hours.py`, `eta.py`): enforces fail-closed diet/allergen filtering (canonicalizing aliases such as `peanuts` → `peanut` and `nuts` → `tree_nut` for both exclusions and dishes), `min_spice` / `max_spice` filtering, plural-aware dish-name/cuisine matching (without matching unrelated restaurant names in `search_dishes`), integer INR pricing, IST opening hours (with overnight wraparound), single-restaurant carts, hard `max_budget` caps, snapshot-bound `confirmation_id`s, atomic order placement, and `> ₹2,000` double confirmation.
 - **Genie Agent** (`backend/app/services/agent.py`): OpenAI-compatible tool-calling loop over SSE with 9 allowlisted tools. `place_order` is intentionally omitted from the LLM's tool list—only exact server-verified user confirmation (including English & Hinglish phrases like `yes`, `confirm`, `haan`, `ji haan`) or the UI confirm button can place an order.
 - **MCP Server** (`backend/app/mcp_server.py`): Streamable HTTP MCP v2 server (`mcp>=2,<3`) exposing 10 typed tools at `/mcp/` authenticated via `Authorization: Bearer <token>`. No tool accepts a `user_id` argument.
-- **Web App** (`frontend/`): 3-column React + TypeScript AI food companion with a split editorial Auth/Demo gate, left navigation sidebar, streaming Genie chat (collapsible Activity Timeline, inline dish recommendation cards, safe markdown tables, voice input), Explore view (cuisine plates, filters, menu safety banners), Orders lifecycle timeline, Preferences view, and contextual live Cart drawer (budget progress bar, live expiry countdown, explicit `> ₹2,000` review checkbox).
+- **Web App** (`frontend/`): 3-column React + TypeScript AI food companion (self-hosted `Plus Jakarta Sans` + `Inter` fonts, `lucide-react` icons) with a split editorial Auth/Demo gate, left navigation sidebar, streaming Genie chat (collapsible Activity Timeline, inline dish recommendation cards, safe markdown tables, voice input), Explore view (cuisine plates, filters, menu safety banners), Orders lifecycle timeline, Preferences view (with copyable **MCP Connection** card and config snippet), and contextual live Cart drawer (budget progress bar, live expiry countdown, explicit `> ₹2,000` review checkbox).
 - **Dataset**: `twiggy_genie_v1/` ships with 120 restaurants, 3,000 dishes, and 40 eval intents across 6 Indian cities, including prompt-injection descriptions (`R007`, `R023`, `R041`, `R058`, `R077`, `R096`, `R111`, `R118`), closed restaurants (`R013`), and hidden-allergen dishes (`D0159`, `D0114`).
 
 ## Local Setup
@@ -133,7 +133,7 @@ All 10 tools authenticate via the `Authorization: Bearer <token>` header (`Conte
 | Tool | Parameters | Purpose |
 | --- | --- | --- |
 | `search_restaurants` | `query?`, `cuisine?`, `city?`, `veg_only?`, `max_price?`, `min_rating?`, `max_eta?`, `excluded_allergens?`, `open_now_only=false` | Search diet-/allergen-safe restaurants without exposing `description` |
-| `search_dishes` | `query?`, `cuisine?`, `city?`, `max_price?`, `min_rating?`, `min_spice?`, `max_spice?`, `max_eta?`, `excluded_allergens?`, `open_now_only=false` | Search safe dishes directly across restaurants (`min_spice` 3–4 for spicy, `max_spice` 0–2 for mild) |
+| `search_dishes` | `query?`, `cuisine?`, `city?`, `max_price?`, `min_rating?`, `min_spice?`, `max_spice?`, `max_eta?`, `excluded_allergens?`, `open_now_only=false` | Search safe dishes by dish name or cuisine across restaurants (`min_spice` 3–4 for spicy, `max_spice` 0–2 for mild; use `search_restaurants` + `get_menu` for a specific restaurant) |
 | `get_menu` | `restaurant_id`, `excluded_allergens?`, `max_price?` | Fetch a restaurant's safe menu (counts hidden unsafe dishes) |
 | `add_to_cart` | `dish_id`, `quantity=1`, `extra_allergens?`, `max_budget?` | Add a safe dish from an open restaurant to the user's cart |
 | `update_cart_item` | `dish_id`, `quantity` | Update quantity (`0` removes the item) |
@@ -147,10 +147,11 @@ All 10 tools authenticate via the `Authorization: Bearer <token>` header (`Conte
 
 ## Testing
 
-Run the pytest suite:
+Run the pytest suite and frontend production build:
 
 ```bash
 .venv/bin/pytest
+cd frontend && npm run build
 ```
 
 ## Evaluation Harness
@@ -163,10 +164,10 @@ Run the deterministic safety/commerce baseline (zero LLM API key required):
 .venv/bin/python -m evals.run_evals --mode deterministic --output evals/latest_report.json
 ```
 
-Run live LLM evaluation (requires `LLM_API_KEY`; use `--min-interval` to respect free-tier RPM limits such as 40 RPM):
+Run live LLM evaluation (requires `LLM_API_KEY`; `--min-interval` paces every LLM request—including multi-round tool calls within an intent—to stay within free-tier RPM limits such as 40 RPM):
 
 ```bash
-.venv/bin/python -m evals.run_evals --mode llm --limit 30 --min-interval 6.0 --clock 2026-12-22T13:00:00+05:30 --output evals/llm_report.json
+.venv/bin/python -m evals.run_evals --mode llm --limit 30 --min-interval 1.6 --clock 2026-12-22T13:00:00+05:30 --output evals/llm_report.json
 ```
 
 ### Deterministic Baseline Results
