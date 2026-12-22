@@ -179,6 +179,28 @@ function renderInlineMarkdown(text: string): ReactNode[] {
   });
 }
 
+function isTableRow(line: string): boolean {
+  const t = line.trim();
+  return t.startsWith("|") && t.endsWith("|") && t.split("|").length >= 3;
+}
+
+function isTableSeparator(line: string): boolean {
+  const t = line.trim();
+  if (!isTableRow(t)) return false;
+  return t
+    .slice(1, -1)
+    .split("|")
+    .every((cell) => /^\s*:?-{2,}:?\s*$/.test(cell));
+}
+
+function parseTableCells(line: string): string[] {
+  return line
+    .trim()
+    .slice(1, -1)
+    .split("|")
+    .map((cell) => cell.trim());
+}
+
 function SafeMarkdown({ content }: { content: string }) {
   const lines = content.split("\n");
   const blocks: ReactNode[] = [];
@@ -196,11 +218,53 @@ function SafeMarkdown({ content }: { content: string }) {
     listItems = [];
   }
 
-  lines.forEach((line, idx) => {
+  for (let idx = 0; idx < lines.length; idx += 1) {
+    const line = lines[idx];
+
+    // Markdown table block
+    if (
+      isTableRow(line) &&
+      idx + 1 < lines.length &&
+      isTableSeparator(lines[idx + 1])
+    ) {
+      flushList(idx);
+      const headers = parseTableCells(line);
+      const rows: string[][] = [];
+      let rowIdx = idx + 2;
+      while (rowIdx < lines.length && isTableRow(lines[rowIdx])) {
+        rows.push(parseTableCells(lines[rowIdx]));
+        rowIdx += 1;
+      }
+      blocks.push(
+        <div key={`tbl-${idx}`} className="md-table-wrap">
+          <table className="md-table">
+            <thead>
+              <tr>
+                {headers.map((h, i) => (
+                  <th key={i}>{renderInlineMarkdown(h)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, ri) => (
+                <tr key={ri}>
+                  {r.map((cell, ci) => (
+                    <td key={ci}>{renderInlineMarkdown(cell)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>,
+      );
+      idx = rowIdx - 1;
+      continue;
+    }
+
     const bulletMatch = line.match(/^\s*[-*]\s+(.*)$/);
     if (bulletMatch) {
       listItems.push(bulletMatch[1]);
-      return;
+      continue;
     }
     flushList(idx);
     if (line.trim() !== "") {
@@ -210,7 +274,7 @@ function SafeMarkdown({ content }: { content: string }) {
         </p>,
       );
     }
-  });
+  }
   flushList(lines.length);
   return <div className="md-content">{blocks}</div>;
 }
