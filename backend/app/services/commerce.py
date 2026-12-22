@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from typing import Any
+import uuid
 
 from sqlalchemy import update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from backend.app.config import settings
@@ -257,18 +260,34 @@ def _serialize_order(order: Order, *, now: datetime | str | None = None) -> dict
     }
 
 
+def _dialect_insert(db: Session) -> Any:
+    bind = db.get_bind()
+    if bind is not None and bind.dialect.name == "sqlite":
+        return sqlite_insert
+    return pg_insert
+
+
 def get_or_create_cart(db: Session, user_id: str) -> Cart:
-    """Return the user's cart, creating one if it does not yet exist."""
+    """Return the user's cart, creating one atomically via ON CONFLICT DO NOTHING."""
     cart = db.query(Cart).filter(Cart.user_id == user_id).first()
     if cart is None:
-        cart = Cart(
-            user_id=user_id,
-            restaurant_id=None,
-            max_budget=None,
-            extra_allergens=[],
+        now_utc = datetime.now(timezone.utc)
+        stmt = (
+            _dialect_insert(db)(Cart)
+            .values(
+                id=str(uuid.uuid4()),
+                user_id=user_id,
+                restaurant_id=None,
+                max_budget=None,
+                extra_allergens=[],
+                updated_at=now_utc,
+            )
+            .on_conflict_do_nothing(index_elements=["user_id"])
         )
-        db.add(cart)
+        db.execute(stmt)
         db.flush()
+        cart = db.query(Cart).filter(Cart.user_id == user_id).first()
+        assert cart is not None
     return cart
 
 
@@ -372,6 +391,13 @@ def add_to_cart(
         )
 
     cart = get_or_create_cart(db, profile.user_id)
+    bind = db.get_bind()
+    if bind is not None and bind.dialect.name != "sqlite":
+        locked_cart = (
+            db.query(Cart).filter(Cart.id == cart.id).with_for_update().first()
+        )
+        if locked_cart is not None:
+            cart = locked_cart
     effective_allergens = _effective_allergens(profile, cart, extra_allergens)
     if not is_dish_safe_for_user(dish, profile.diet, effective_allergens):
         raise SafetyError(
@@ -435,9 +461,32 @@ def add_to_cart(
                 message=f"Total quantity for this dish cannot exceed {MAX_ITEM_QUANTITY}.",
                 status_code=400,
             )
-        existing_item.quantity = new_qty
-    else:
-        db.add(CartItem(cart_id=cart.id, dish_id=dish.id, quantity=qty))
+
+    ins = _dialect_insert(db)(CartItem).values(
+        id=str(uuid.uuid4()),
+        cart_id=cart.id,
+        dish_id=dish.id,
+        quantity=qty,
+    )
+    upsert_stmt = ins.on_conflict_do_update(
+        index_elements=["cart_id", "dish_id"],
+        set_={"quantity": CartItem.__table__.c.quantity + qty},
+    )
+    db.execute(upsert_stmt)
+    db.flush()
+
+    row_after = (
+        db.query(CartItem)
+        .filter(CartItem.cart_id == cart.id, CartItem.dish_id == dish.id)
+        .first()
+    )
+    if row_after is not None and int(row_after.quantity) > MAX_ITEM_QUANTITY:
+        db.rollback()
+        raise CommerceError(
+            code="INVALID_QUANTITY",
+            message=f"Total quantity for this dish cannot exceed {MAX_ITEM_QUANTITY}.",
+            status_code=400,
+        )
 
     invalidate_active_previews(db, profile.user_id, now=eval_now)
     db.commit()
@@ -457,6 +506,13 @@ def update_cart_item(
     eval_now = get_now(now)
 
     cart = get_or_create_cart(db, profile.user_id)
+    bind = db.get_bind()
+    if bind is not None and bind.dialect.name != "sqlite":
+        locked_cart = (
+            db.query(Cart).filter(Cart.id == cart.id).with_for_update().first()
+        )
+        if locked_cart is not None:
+            cart = locked_cart
     item = (
         db.query(CartItem)
         .filter(CartItem.cart_id == cart.id, CartItem.dish_id == dish_id)
@@ -532,6 +588,13 @@ def clear_cart(
 ) -> dict[str, Any]:
     """Remove all items from the cart and reset restaurant/budget/extra allergen constraints."""
     cart = get_or_create_cart(db, profile.user_id)
+    bind = db.get_bind()
+    if bind is not None and bind.dialect.name != "sqlite":
+        locked_cart = (
+            db.query(Cart).filter(Cart.id == cart.id).with_for_update().first()
+        )
+        if locked_cart is not None:
+            cart = locked_cart
     db.query(CartItem).filter(CartItem.cart_id == cart.id).delete(synchronize_session=False)
     cart.restaurant_id = None
     cart.max_budget = None
@@ -605,6 +668,13 @@ def preview_order(
     eval_now = get_now(now)
     now_utc = eval_now.astimezone(timezone.utc)
     cart = get_or_create_cart(db, profile.user_id)
+    bind = db.get_bind()
+    if bind is not None and bind.dialect.name != "sqlite":
+        locked_cart = (
+            db.query(Cart).filter(Cart.id == cart.id).with_for_update().first()
+        )
+        if locked_cart is not None:
+            cart = locked_cart
 
     restaurant, cart_items, dishes_by_id, total = _validate_cart_items_for_checkout(
         db, profile, cart, eval_now
@@ -691,6 +761,13 @@ def place_order(
         raise InvalidConfirmationError("This confirmation has expired or been invalidated.")
 
     cart = get_or_create_cart(db, profile.user_id)
+    bind = db.get_bind()
+    if bind is not None and bind.dialect.name != "sqlite":
+        locked_cart = (
+            db.query(Cart).filter(Cart.id == cart.id).with_for_update().first()
+        )
+        if locked_cart is not None:
+            cart = locked_cart
     restaurant, cart_items, dishes_by_id, current_total = _validate_cart_items_for_checkout(
         db, profile, cart, eval_now
     )
