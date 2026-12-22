@@ -4,6 +4,7 @@ interface DietMarkProps {
 }
 
 export function getDietLabel(vegType?: string | null): string {
+  if (vegType === "jain") return "Jain-friendly vegetarian";
   if (vegType === "egg") return "Contains egg";
   if (vegType === "nonveg" || vegType === "non_veg") return "Non-vegetarian";
   return "Vegetarian";
@@ -12,16 +13,18 @@ export function getDietLabel(vegType?: string | null): string {
 export default function DietMark({ vegType, size = 14 }: DietMarkProps) {
   const isNonVeg = vegType === "nonveg" || vegType === "non_veg";
   const isEgg = vegType === "egg";
-  const color = isNonVeg ? "#b91c1c" : isEgg ? "#b45309" : "#146c3e";
+  const isJain = vegType === "jain";
+  const color = isNonVeg
+    ? "var(--err)"
+    : isEgg
+      ? "var(--warn)"
+      : isJain
+        ? "var(--jain)"
+        : "var(--ok)";
   const label = getDietLabel(vegType);
 
   return (
-    <span
-      className="diet-mark"
-      role="img"
-      aria-label={label}
-      title={label}
-    >
+    <span className="diet-mark" role="img" aria-label={label} title={label}>
       <svg width={size} height={size} viewBox="0 0 14 14" aria-hidden="true">
         <rect
           x="1"
@@ -35,6 +38,8 @@ export default function DietMark({ vegType, size = 14 }: DietMarkProps) {
         />
         {isNonVeg ? (
           <polygon points="7,3.5 10.5,10 3.5,10" fill={color} />
+        ) : isJain ? (
+          <polygon points="7,3.2 10.6,7 7,10.8 3.4,7" fill={color} />
         ) : (
           <circle cx="7" cy="7" r="3" fill={color} />
         )}
@@ -46,9 +51,7 @@ export default function DietMark({ vegType, size = 14 }: DietMarkProps) {
 export function SpiceMeter({ level }: { level: number }) {
   const clamped = Math.max(0, Math.min(5, Math.round(level)));
   const label =
-    clamped === 0
-      ? "Mild / not spicy"
-      : `Spice level ${clamped} out of 5`;
+    clamped === 0 ? "Mild / not spicy" : `Spice level ${clamped} out of 5`;
 
   return (
     <span className="spice-meter" role="img" aria-label={label} title={label}>

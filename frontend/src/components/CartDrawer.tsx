@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ShoppingBag, X } from "lucide-react";
 import { formatINR } from "../api";
-import type { Cart, OrderPreview, Profile } from "../types";
+import { formatAllergenLabel, type Cart, type OrderPreview, type Profile } from "../types";
 import DietMark from "./DietMark";
 
 interface CartDrawerProps {
@@ -71,20 +71,36 @@ export default function CartDrawer({
   const [highValueChecked, setHighValueChecked] = useState(false);
   const [checkedForId, setCheckedForId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
-  const [editingUnderPreview, setEditingUnderPreview] = useState(false);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const [remaining, setRemaining] = useState<number | null>(() =>
     computeRemaining(preview?.expires_at),
   );
 
   useEffect(() => {
     setRemaining(computeRemaining(preview?.expires_at));
-    setEditingUnderPreview(false);
     if (!preview?.expires_at) return;
     const id = window.setInterval(() => {
       setRemaining(computeRemaining(preview.expires_at));
     }, 1000);
     return () => window.clearInterval(id);
   }, [preview?.confirmation_id, preview?.expires_at]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prev = document.activeElement as HTMLElement | null;
+    closeBtnRef.current?.focus();
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onCloseMobile();
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      prev?.focus();
+    };
+  }, [mobileOpen, onCloseMobile]);
 
   const itemCount =
     cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
@@ -119,9 +135,14 @@ export default function CartDrawer({
         <div className="cart-panel-head">
           <div className="cart-panel-title">
             <h2>Your order</h2>
-            {itemCount > 0 && <span className="cart-count-pill tabular">{itemCount}</span>}
+            {itemCount > 0 && (
+              <span className="cart-count-pill tabular" aria-live="polite">
+                {itemCount}
+              </span>
+            )}
           </div>
           <button
+            ref={closeBtnRef}
             type="button"
             className="btn-icon cart-mobile-close"
             onClick={onCloseMobile}
@@ -180,7 +201,7 @@ export default function CartDrawer({
                   }}
                   aria-label="Dismiss preview"
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.9} />
                 </button>
               </div>
 
@@ -246,6 +267,13 @@ export default function CartDrawer({
                 </div>
               )}
 
+              {isExpired && (
+                <div className="alert alert-error" role="alert">
+                  This 10-minute confirmation expired to protect against stale
+                  prices or closed kitchens. Refresh to verify and confirm.
+                </div>
+              )}
+
               {isHighValue && !isExpired && (
                 <div className="hv-box" role="alert">
                   <strong>Extra confirmation (&gt; ₹2,000)</strong>
@@ -303,19 +331,16 @@ export default function CartDrawer({
                 <button
                   type="button"
                   className="btn btn-ghost btn-block btn-sm"
-                  onClick={() => {
-                    setEditingUnderPreview(true);
-                    onDismissPreview();
-                  }}
+                  onClick={() => onDismissPreview()}
                 >
-                  Go back and edit
+                  Edit cart (re-preview required)
                 </button>
               </div>
             </section>
           )}
 
           {/* Live Cart */}
-          {preview && !editingUnderPreview && cart && !cart.is_empty ? null : cartLoading &&
+          {preview && cart && !cart.is_empty ? null : cartLoading &&
             !cart ? (
             <div className="cart-empty">
               <p className="muted-sm">Loading cart…</p>
@@ -381,16 +406,16 @@ export default function CartDrawer({
 
               {/* Guardrail strip */}
               <div className="cart-guardrail-strip">
-                <DietMark vegType={profile.diet === "jain" ? "veg" : profile.diet} size={12} />
+                <DietMark vegType={profile.diet} size={12} />
                 <span className="capitalize">{profile.diet}</span>
                 {cart.extra_allergens.map((a) => (
                   <span key={a} className="allergen-tag">
-                    No {a}
+                    No {formatAllergenLabel(a)}
                   </span>
                 ))}
                 {profile.allergens.map((a) => (
                   <span key={`p-${a}`} className="allergen-tag">
-                    No {a}
+                    No {formatAllergenLabel(a)}
                   </span>
                 ))}
               </div>
@@ -410,7 +435,7 @@ export default function CartDrawer({
                         <div className="cart-line-allergens">
                           {item.allergens.map((a) => (
                             <span key={a} className="allergen-tag">
-                              {a}
+                              {formatAllergenLabel(a)}
                             </span>
                           ))}
                         </div>
@@ -446,7 +471,7 @@ export default function CartDrawer({
                         disabled={cartLoading}
                         onClick={() => onUpdateQty(item.dish_id, 0)}
                       >
-                        ×
+                        <X size={14} strokeWidth={2} />
                       </button>
                     </div>
                   </li>

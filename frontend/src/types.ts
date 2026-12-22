@@ -24,6 +24,10 @@ export const COMMON_ALLERGENS = [
   "shellfish",
 ] as const;
 
+export function formatAllergenLabel(raw: string): string {
+  return raw.trim().replace(/_/g, " ");
+}
+
 export type Diet = (typeof DIET_OPTIONS)[number]["value"];
 
 export interface UserInfo {

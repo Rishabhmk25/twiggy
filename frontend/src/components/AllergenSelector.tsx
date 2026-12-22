@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from "react";
-import { COMMON_ALLERGENS } from "../types";
+import { COMMON_ALLERGENS, formatAllergenLabel } from "../types";
 
 interface AllergenSelectorProps {
   selected: string[];
@@ -58,7 +58,9 @@ export default function AllergenSelector({
               onClick={() => toggle(allergen)}
               aria-pressed={active}
             >
-              {active ? `No ${allergen}` : allergen}
+              {active
+                ? `No ${formatAllergenLabel(allergen)}`
+                : formatAllergenLabel(allergen)}
             </button>
           );
         })}
@@ -69,9 +71,9 @@ export default function AllergenSelector({
             className="chip chip-active chip-danger"
             onClick={() => toggle(allergen)}
             title="Click to remove"
-            aria-label={`Remove ${allergen} allergen exclusion`}
+            aria-label={`Remove ${formatAllergenLabel(allergen)} allergen exclusion`}
           >
-            No {allergen} ×
+            No {formatAllergenLabel(allergen)} ×
           </button>
         ))}
       </div>

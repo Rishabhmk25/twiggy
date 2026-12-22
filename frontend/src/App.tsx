@@ -126,21 +126,18 @@ export default function App() {
   const [preview, setPreview] = useState<OrderPreview | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
+  const [ordersLastUpdated, setOrdersLastUpdated] = useState<string | null>(null);
   const [autoRefreshOrders, setAutoRefreshOrders] = useState(true);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
+  // Auto-dismiss success notices only; keep errors persistent until dismissed (WCAG 2.2.1)
   useEffect(() => {
     if (!actionNotice) return;
     const t = window.setTimeout(() => setActionNotice(null), 4000);
     return () => window.clearTimeout(t);
   }, [actionNotice]);
-
-  useEffect(() => {
-    if (!actionError) return;
-    const t = window.setTimeout(() => setActionError(null), 6000);
-    return () => window.clearTimeout(t);
-  }, [actionError]);
 
   // Health polling
   useEffect(() => {
@@ -212,12 +209,20 @@ export default function App() {
   const refreshOrders = useCallback(async () => {
     if (!getStoredToken()) return;
     setOrdersLoading(true);
+    setOrdersError(null);
     try {
       const list = await fetchOrders();
       setOrders(list);
+      setOrdersLastUpdated(
+        new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      );
     } catch (err) {
       if (err instanceof Error && err.message.includes("401")) {
         handleSignOut();
+      } else {
+        setOrdersError(
+          err instanceof Error ? err.message : "Could not load orders.",
+        );
       }
     } finally {
       setOrdersLoading(false);
@@ -259,14 +264,19 @@ export default function App() {
     };
   }, [handleSignOut, loadWorkspaceData]);
 
-  // Auto-refresh orders while viewing Orders tab
+  // Auto-refresh orders while viewing Orders tab ONLY if non-terminal orders exist
   useEffect(() => {
-    if (!token || !autoRefreshOrders || activeView !== "orders") return;
+    const hasActiveOrder = orders.some(
+      (o) => !["DELIVERED", "CANCELLED"].includes(String(o.status).toUpperCase()),
+    );
+    if (!token || !autoRefreshOrders || activeView !== "orders" || !hasActiveOrder) {
+      return;
+    }
     const id = window.setInterval(() => {
       void refreshOrders();
     }, 10000);
     return () => window.clearInterval(id);
-  }, [token, autoRefreshOrders, activeView, refreshOrders]);
+  }, [token, autoRefreshOrders, activeView, orders, refreshOrders]);
 
   function handleAuthenticated(payload: {
     token: string;
@@ -599,7 +609,9 @@ export default function App() {
   }
 
   return (
-    <div className="app-layout">
+    <div
+      className={`app-layout ${(cartItemCount > 0 || preview) && !cartMobileOpen ? "has-mobile-cart-bar" : ""}`}
+    >
       {/* Mobile top bar */}
       <header className="mobile-topbar">
         <button
@@ -655,35 +667,65 @@ export default function App() {
           </div>
         )}
 
+        {actionError && (
+          <div className="alert alert-error alert-dismissible main-feedback-banner" role="alert">
+            <span>{actionError}</span>
+            <button
+              type="button"
+              className="alert-close"
+              aria-label="Dismiss error"
+              onClick={() => setActionError(null)}
+            >
+              ×
+            </button>
+          </div>
+        )}
+        {actionNotice && (
+          <div className="alert alert-success alert-dismissible main-feedback-banner" role="status">
+            <span>{actionNotice}</span>
+            <button
+              type="button"
+              className="alert-close"
+              aria-label="Dismiss notice"
+              onClick={() => setActionNotice(null)}
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         {activeView === "chat" && (
           <ChatPanel
             messages={messages}
             streaming={streaming}
             city={profile.city}
             diet={profile.diet}
+            activePreviewId={preview?.confirmation_id ?? null}
             onSend={(t) => void handleSendChat(t)}
             onStop={() => abortRef.current?.abort()}
             onClearHistory={() => void handleClearHistory()}
             onJumpToCart={(targetPreview) => {
-              if (targetPreview) {
-                setPreview(targetPreview);
+              if (
+                targetPreview &&
+                targetPreview.confirmation_id === preview?.confirmation_id
+              ) {
+                setCartMobileOpen(true);
+                window.setTimeout(() => {
+                  const el =
+                    document.querySelector<HTMLElement>(".preview-sheet") ??
+                    document.querySelector<HTMLElement>(".tg-cart-panel");
+                  if (el) {
+                    el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                    el.classList.remove("preview-pulse");
+                    void el.offsetWidth;
+                    el.classList.add("preview-pulse");
+                    const confirmBtn = el.querySelector<HTMLButtonElement>(
+                      ".preview-sheet-actions .btn-primary, .preview-sheet-actions .btn-danger",
+                    );
+                    confirmBtn?.focus({ preventScroll: true });
+                  }
+                }, 60);
               }
-              setCartMobileOpen(true);
-              window.setTimeout(() => {
-                const el =
-                  document.querySelector<HTMLElement>(".preview-sheet") ??
-                  document.querySelector<HTMLElement>(".tg-cart-panel");
-                if (el) {
-                  el.scrollIntoView({ behavior: "smooth", block: "nearest" });
-                  el.classList.remove("preview-pulse");
-                  void el.offsetWidth;
-                  el.classList.add("preview-pulse");
-                  const confirmBtn = el.querySelector<HTMLButtonElement>(
-                    ".preview-sheet-actions .btn-primary, .preview-sheet-actions .btn-danger",
-                  );
-                  confirmBtn?.focus({ preventScroll: true });
-                }
-              }, 60);
             }}
             onJumpToOrders={() => {
               setActiveView("orders");
@@ -707,6 +749,8 @@ export default function App() {
           <OrdersView
             orders={orders}
             loading={ordersLoading}
+            error={ordersError}
+            lastUpdated={ordersLastUpdated}
             autoRefresh={autoRefreshOrders}
             onToggleAutoRefresh={() => setAutoRefreshOrders((v) => !v)}
             onRefresh={() => void refreshOrders()}
@@ -718,6 +762,7 @@ export default function App() {
         {activeView === "preferences" && (
           <PreferencesView
             profile={profile}
+            token={token}
             hasActivePreview={preview !== null}
             onSaved={(updated) => {
               const changed =

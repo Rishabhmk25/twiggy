@@ -6,6 +6,8 @@ import type { Order } from "../types";
 interface OrdersViewProps {
   orders: Order[];
   loading: boolean;
+  error: string | null;
+  lastUpdated: string | null;
   autoRefresh: boolean;
   onToggleAutoRefresh: () => void;
   onRefresh: () => void;
@@ -31,6 +33,8 @@ function formatTime(iso?: string | null): string {
 export default function OrdersView({
   orders,
   loading,
+  error,
+  lastUpdated,
   autoRefresh,
   onToggleAutoRefresh,
   onRefresh,
@@ -46,6 +50,7 @@ export default function OrdersView({
           <h1 className="page-title">Your orders</h1>
           <p className="page-subtitle">
             Live time-derived status from placement time. No simulated GPS map.
+            {lastUpdated ? ` · Updated ${lastUpdated}` : ""}
           </p>
         </div>
 
@@ -69,7 +74,26 @@ export default function OrdersView({
         </div>
       </div>
 
-      {orders.length === 0 ? (
+      {error && (
+        <div className="alert alert-error alert-dismissible" role="alert">
+          <span>{error}</span>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={onRefresh}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {loading && orders.length === 0 ? (
+        <div className="skeleton-stack" aria-label="Loading orders">
+          {[1, 2].map((n) => (
+            <div key={n} className="skeleton-order" />
+          ))}
+        </div>
+      ) : orders.length === 0 ? (
         <div className="editorial-empty">
           <div className="empty-state-mark" aria-hidden="true">
             <Receipt size={20} strokeWidth={1.65} />
@@ -214,7 +238,7 @@ export default function OrdersView({
                     </button>
                   ) : (
                     <span className="cancel-lock-note">
-                      Cancellation closes once preparing begins
+                      Preparing has started — cancellation is now locked
                     </span>
                   )}
                 </div>

@@ -11,6 +11,7 @@ import type {
   MenuResponse,
   RestaurantSummary,
 } from "../types";
+import { formatAllergenLabel } from "../types";
 import DietMark, { SpiceMeter } from "./DietMark";
 
 type ExploreMode = "restaurants" | "dishes";
@@ -74,16 +75,25 @@ export default function ExploreView({
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!error) return;
-    const t = window.setTimeout(() => setError(null), 6000);
-    return () => window.clearTimeout(t);
-  }, [error]);
-
-  useEffect(() => {
     if (!notice) return;
     const t = window.setTimeout(() => setNotice(null), 4000);
     return () => window.clearTimeout(t);
   }, [notice]);
+
+  const activeFilterCount =
+    (maxPrice.trim() ? 1 : 0) +
+    (maxEta.trim() ? 1 : 0) +
+    (mode === "dishes" && maxSpice.trim() ? 1 : 0);
+
+  function resetAllFilters() {
+    setQuery("");
+    setSelectedCuisine("All");
+    setMaxPrice("");
+    setMaxEta("");
+    setMaxSpice("");
+    setOpenOnly(false);
+    void loadResults("");
+  }
 
   const [restaurants, setRestaurants] = useState<RestaurantSummary[]>([]);
   const [dishes, setDishes] = useState<DishSearchItem[]>([]);
@@ -263,7 +273,7 @@ export default function ExploreView({
                     <div className="allergen-pill-row">
                       {d.allergens.map((a) => (
                         <span key={a} className="allergen-tag">
-                          Contains {a}
+                          Contains {formatAllergenLabel(a)}
                         </span>
                       ))}
                     </div>
@@ -297,15 +307,16 @@ export default function ExploreView({
           <p className="page-subtitle">
             Every menu is pre-filtered for your{" "}
             <strong className="capitalize">{diet}</strong> diet
-            {allergens.length > 0 ? ` · blocking ${allergens.join(", ")}` : ""}.
+            {allergens.length > 0
+              ? ` · blocking ${allergens.map(formatAllergenLabel).join(", ")}`
+              : ""}.
           </p>
         </div>
 
-        <div className="explore-mode-switch" role="tablist" aria-label="Explore mode">
+        <div className="explore-mode-switch" role="group" aria-label="Explore mode">
           <button
             type="button"
-            role="tab"
-            aria-selected={mode === "restaurants"}
+            aria-pressed={mode === "restaurants"}
             className={`mode-tab ${mode === "restaurants" ? "mode-tab-active" : ""}`}
             onClick={() => setMode("restaurants")}
           >
@@ -313,8 +324,7 @@ export default function ExploreView({
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={mode === "dishes"}
+            aria-pressed={mode === "dishes"}
             className={`mode-tab ${mode === "dishes" ? "mode-tab-active" : ""}`}
             onClick={() => setMode("dishes")}
           >
@@ -352,7 +362,11 @@ export default function ExploreView({
             aria-expanded={showFilters}
             onClick={() => setShowFilters((v) => !v)}
           >
-            {showFilters ? "Hide filters" : "Filters"}
+            {showFilters
+              ? "Hide filters"
+              : activeFilterCount > 0
+                ? `Filters (${activeFilterCount})`
+                : "Filters"}
           </button>
         </form>
 
@@ -367,7 +381,13 @@ export default function ExploreView({
       </div>
 
       {showFilters && (
-        <div className="explore-filters-row">
+        <form
+          className="explore-filters-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void loadResults();
+          }}
+        >
           <input
             type="number"
             min={1}
@@ -398,14 +418,23 @@ export default function ExploreView({
               onChange={(e) => setMaxSpice(e.target.value)}
             />
           )}
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => void loadResults()}
-          >
+          <button type="submit" className="btn btn-primary btn-sm">
             Apply
           </button>
-        </div>
+          {activeFilterCount > 0 && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                setMaxPrice("");
+                setMaxEta("");
+                setMaxSpice("");
+              }}
+            >
+              Clear
+            </button>
+          )}
+        </form>
       )}
 
       <div className="cuisine-strip" role="group" aria-label="Filter by cuisine">
@@ -524,7 +553,13 @@ export default function ExploreView({
       ) : dishes.length === 0 ? (
         <div className="editorial-empty">
           <h3>No safe dishes matched</h3>
-          <p>Try a different keyword or relax your price/ETA/open filters.</p>
+          <p>
+            Active filter: <strong>{diet}</strong>
+            {allergens.length > 0
+              ? ` · excluding ${allergens.map(formatAllergenLabel).join(", ")}`
+              : ""}{" "}
+            in {city}.
+          </p>
           <div className="empty-recovery-actions">
             {query.trim() && (
               <button
@@ -536,6 +571,24 @@ export default function ExploreView({
                 }}
               >
                 Clear search
+              </button>
+            )}
+            {selectedCuisine !== "All" && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setSelectedCuisine("All")}
+              >
+                All cuisines
+              </button>
+            )}
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={resetAllFilters}
+              >
+                Reset filters
               </button>
             )}
             {openOnly && (

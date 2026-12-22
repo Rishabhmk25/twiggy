@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Check, Copy, Eye, EyeOff } from "lucide-react";
 import { updateProfile } from "../api";
 import { DIET_OPTIONS, SUPPORTED_CITIES, type Profile } from "../types";
 import AllergenSelector from "./AllergenSelector";
@@ -6,12 +7,14 @@ import DietMark from "./DietMark";
 
 interface PreferencesViewProps {
   profile: Profile;
+  token: string | null;
   hasActivePreview: boolean;
   onSaved: (updated: Profile) => void;
 }
 
 export default function PreferencesView({
   profile,
+  token,
   hasActivePreview,
   onSaved,
 }: PreferencesViewProps) {
@@ -25,6 +28,41 @@ export default function PreferencesView({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [showToken, setShowToken] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const isDirty =
+    city !== profile.city ||
+    diet !== profile.diet ||
+    (address.trim() || null) !== (profile.address || null) ||
+    (budget.trim() === "" ? null : Math.round(Number(budget.trim()))) !==
+      (profile.default_budget ?? null) ||
+    [...allergens].sort().join(",") !== [...profile.allergens].sort().join(",");
+
+  const mcpUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/mcp/`
+      : "http://localhost:8000/mcp/";
+
+  function handleReset() {
+    setCity(profile.city);
+    setDiet(profile.diet);
+    setAllergens(profile.allergens);
+    setAddress(profile.address ?? "");
+    setBudget(profile.default_budget != null ? String(profile.default_budget) : "");
+    setError(null);
+    setSavedMsg(null);
+  }
+
+  async function copyText(key: string, value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(null), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -147,10 +185,7 @@ export default function PreferencesView({
                   aria-pressed={diet === opt.value}
                 >
                   <div className="diet-pill-top">
-                    <DietMark
-                      vegType={opt.value === "jain" ? "veg" : opt.value}
-                      size={13}
-                    />
+                    <DietMark vegType={opt.value} size={13} />
                     <strong>{opt.label}</strong>
                   </div>
                   <span>{opt.hint}</span>
@@ -173,13 +208,30 @@ export default function PreferencesView({
           </section>
 
           <div className="prefs-actions">
-            <button type="submit" className="btn btn-primary" disabled={busy}>
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={busy || !isDirty}
+            >
               {busy ? "Saving…" : "Save preferences"}
             </button>
+            {isDirty && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={busy}
+                  onClick={handleReset}
+                >
+                  Reset
+                </button>
+                <span className="prefs-dirty-note">Unsaved changes</span>
+              </>
+            )}
           </div>
         </form>
 
-        <aside className="prefs-trust-rail" aria-label="Safety guarantees">
+        <aside className="prefs-trust-rail" aria-label="Safety guarantees and MCP">
           <h3>How your guardrails work</h3>
           <ul className="trust-list">
             <li>
@@ -199,6 +251,56 @@ export default function PreferencesView({
               <span>External assistants connecting to <code>/mcp/</code> obey these exact same commerce rules.</span>
             </li>
           </ul>
+
+          {token && (
+            <details className="mcp-connect-card">
+              <summary>Connect external AI (MCP)</summary>
+              <p className="mcp-connect-note">
+                Use this endpoint and Bearer token in Claude Desktop, Cursor, or
+                MCP Inspector.
+              </p>
+
+              <div className="mcp-copy-group">
+                <span className="mcp-copy-label">Streamable HTTP endpoint</span>
+                <div className="mcp-copy-row">
+                  <code className="mcp-code">{mcpUrl}</code>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => void copyText("url", mcpUrl)}
+                    aria-label="Copy MCP endpoint URL"
+                  >
+                    {copiedKey === "url" ? <Check size={13} /> : <Copy size={13} />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="mcp-copy-group">
+                <span className="mcp-copy-label">Bearer token</span>
+                <div className="mcp-copy-row">
+                  <code className="mcp-code">
+                    {showToken ? token : `${token.slice(0, 6)}••••••••${token.slice(-4)}`}
+                  </code>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setShowToken((v) => !v)}
+                    aria-label={showToken ? "Hide token" : "Reveal token"}
+                  >
+                    {showToken ? <EyeOff size={13} /> : <Eye size={13} />}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => void copyText("tok", token)}
+                    aria-label="Copy Bearer token"
+                  >
+                    {copiedKey === "tok" ? <Check size={13} /> : <Copy size={13} />}
+                  </button>
+                </div>
+              </div>
+            </details>
+          )}
         </aside>
       </div>
     </div>

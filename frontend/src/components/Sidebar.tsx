@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   LogOut,
   MessageSquare,
@@ -8,7 +8,7 @@ import {
   UtensilsCrossed,
   X,
 } from "lucide-react";
-import type { Profile } from "../types";
+import { formatAllergenLabel, type Profile } from "../types";
 import DietMark from "./DietMark";
 
 export type AppView = "chat" | "explore" | "orders" | "preferences";
@@ -44,6 +44,24 @@ export default function Sidebar({
 }: SidebarProps) {
   const [confirmNewChat, setConfirmNewChat] = useState(false);
   const [confirmDemoExit, setConfirmDemoExit] = useState(false);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prev = document.activeElement as HTMLElement | null;
+    closeBtnRef.current?.focus();
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onCloseMobile();
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      prev?.focus();
+    };
+  }, [mobileOpen, onCloseMobile]);
 
   function go(view: AppView) {
     onSelectView(view);
@@ -78,6 +96,7 @@ export default function Sidebar({
           </button>
 
           <button
+            ref={closeBtnRef}
             type="button"
             className="btn-icon sidebar-mobile-close"
             onClick={onCloseMobile}
@@ -173,13 +192,13 @@ export default function Sidebar({
         <div className="sidebar-footer">
           <div className="sidebar-profile-card">
             <div className="sidebar-profile-head">
-              <DietMark vegType={profile.diet === "jain" ? "veg" : profile.diet} size={13} />
+              <DietMark vegType={profile.diet} size={13} />
               <span className="sidebar-city">{profile.city}</span>
               <span className="sidebar-diet-label">{profile.diet}</span>
             </div>
             <div className="sidebar-profile-meta">
               {profile.allergens.length > 0
-                ? `Blocks: ${profile.allergens.join(", ")}`
+                ? `Blocks: ${profile.allergens.map(formatAllergenLabel).join(", ")}`
                 : "No allergens excluded"}
             </div>
             {userLabel && userLabel !== "Quick Demo" && (

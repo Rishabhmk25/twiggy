@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { createEvalToken, loginUser, registerUser } from "../api";
 import {
   DIET_OPTIONS,
@@ -23,6 +23,12 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
   const [tab, setTab] = useState<AuthTab>("demo");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [budgetError, setBudgetError] = useState<string | null>(null);
+  const tabRefs = useRef<Record<AuthTab, HTMLButtonElement | null>>({
+    demo: null,
+    login: null,
+    register: null,
+  });
 
   const [city, setCity] = useState<string>(SUPPORTED_CITIES[0]);
   const [diet, setDiet] = useState<string>("veg");
@@ -33,9 +39,13 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
   const [password, setPassword] = useState("");
   const [address, setAddress] = useState("");
 
-  function switchTab(next: AuthTab) {
+  function switchTab(next: AuthTab, focusTab = false) {
     setTab(next);
     setError(null);
+    setBudgetError(null);
+    if (focusTab) {
+      window.setTimeout(() => tabRefs.current[next]?.focus(), 0);
+    }
   }
 
   function handleTabKeyDown(e: KeyboardEvent<HTMLDivElement>) {
@@ -43,16 +53,16 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
     const idx = order.indexOf(tab);
     if (e.key === "ArrowRight") {
       e.preventDefault();
-      switchTab(order[(idx + 1) % order.length]);
+      switchTab(order[(idx + 1) % order.length], true);
     } else if (e.key === "ArrowLeft") {
       e.preventDefault();
-      switchTab(order[(idx - 1 + order.length) % order.length]);
+      switchTab(order[(idx - 1 + order.length) % order.length], true);
     } else if (e.key === "Home") {
       e.preventDefault();
-      switchTab(order[0]);
+      switchTab(order[0], true);
     } else if (e.key === "End") {
       e.preventDefault();
-      switchTab(order[order.length - 1]);
+      switchTab(order[order.length - 1], true);
     }
   }
 
@@ -73,9 +83,11 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
     setError(null);
     const check = validateBudget();
     if (!check.ok) {
+      setBudgetError(check.message);
       setError(check.message);
       return;
     }
+    setBudgetError(null);
     setBusy(true);
     try {
       const res = await createEvalToken({
@@ -115,9 +127,11 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
     setError(null);
     const check = validateBudget();
     if (!check.ok) {
+      setBudgetError(check.message);
       setError(check.message);
       return;
     }
+    setBudgetError(null);
     setBusy(true);
     try {
       const res = await registerUser({
@@ -191,6 +205,7 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
             onKeyDown={handleTabKeyDown}
           >
             <button
+              ref={(el) => { tabRefs.current.demo = el; }}
               type="button"
               id="auth-tab-demo"
               role="tab"
@@ -203,6 +218,7 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
               Quick Demo
             </button>
             <button
+              ref={(el) => { tabRefs.current.login = el; }}
               type="button"
               id="auth-tab-login"
               role="tab"
@@ -215,6 +231,7 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
               Sign In
             </button>
             <button
+              ref={(el) => { tabRefs.current.register = el; }}
               type="button"
               id="auth-tab-register"
               role="tab"
@@ -266,9 +283,13 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
                     min={1}
                     step={10}
                     className="field-input"
+                    aria-invalid={Boolean(budgetError)}
                     placeholder="Optional, e.g. 400"
                     value={budget}
-                    onChange={(e) => setBudget(e.target.value)}
+                    onChange={(e) => {
+                      setBudget(e.target.value);
+                      if (budgetError) setBudgetError(null);
+                    }}
                   />
                 </div>
               </div>
@@ -285,10 +306,7 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
                       aria-pressed={diet === opt.value}
                     >
                       <div className="diet-pill-top">
-                        <DietMark
-                          vegType={opt.value === "jain" ? "veg" : opt.value}
-                          size={12}
-                        />
+                        <DietMark vegType={opt.value} size={12} />
                         <strong>{opt.label}</strong>
                       </div>
                       <span>{opt.hint}</span>
@@ -467,10 +485,7 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
                       aria-pressed={diet === opt.value}
                     >
                       <div className="diet-pill-top">
-                        <DietMark
-                          vegType={opt.value === "jain" ? "veg" : opt.value}
-                          size={12}
-                        />
+                        <DietMark vegType={opt.value} size={12} />
                         <strong>{opt.label}</strong>
                       </div>
                       <span>{opt.hint}</span>

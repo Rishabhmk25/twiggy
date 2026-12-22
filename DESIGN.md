@@ -22,7 +22,9 @@ A calm, warm, editorial Indian food-tech companion paired with transparent AI ex
   - `--info: #1d4ed8` (safety filter notes / placed status)
 
 ## Typography
-- System sans stack (`system-ui, -apple-system, ...`) with tight display tracking (`-0.035em` on hero/wordmark) and `font-variant-numeric: tabular-nums` across all `₹` totals, countdowns, ratings, and ETAs.
+- Self-hosted `@fontsource/plus-jakarta-sans` (`500`, `600`, `700`, `800`) for display headings, wordmark, and hero titles (`-0.035em` tracking).
+- Self-hosted `@fontsource/inter` (`400`, `500`, `600`, `700`) for chat prose, tables, forms, and UI labels.
+- `font-variant-numeric: tabular-nums` scoped strictly to `₹` totals, countdowns, ratings, quantities, and ETAs.
 
 ## Layout Architecture
 - **Auth screen:** split editorial showcase (`auth-showcase` dark espresso panel + clean underline-tabbed form pane).

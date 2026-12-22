@@ -8,28 +8,41 @@ import {
 } from "react";
 import {
   ArrowUp,
+  Check,
   ChevronDown,
   ChevronUp,
+  Copy,
   Mic,
   MicOff,
   Sparkles,
 } from "lucide-react";
 import { addCartItem, formatINR } from "../api";
-import type { ChatMessage, ToolTrace } from "../types";
+import { formatAllergenLabel, type ChatMessage, type ToolTrace } from "../types";
 import DietMark, { SpiceMeter } from "./DietMark";
 
-const STARTER_PROMPTS = [
-  "Something spicy under ₹300.",
-  "Find me a vegetarian dinner.",
-  "Something Jain-friendly nearby.",
-  "Find something that arrives in 30 minutes.",
-];
+function buildStarterPrompts(city: string, diet: string): string[] {
+  if (diet === "jain") {
+    return [
+      "Something Jain-friendly under ₹300.",
+      `Show open Jain kitchens in ${city}.`,
+      "Find something mild that arrives fast.",
+      "Something sweet without tree nuts.",
+    ];
+  }
+  return [
+    `Something spicy under ₹300.`,
+    `Find me a ${diet === "nonveg" ? "dinner" : `${diet} dinner`}.`,
+    "Something Jain-friendly nearby.",
+    "Find something that arrives in 30 minutes.",
+  ];
+}
 
 interface ChatPanelProps {
   messages: ChatMessage[];
   streaming: boolean;
   city: string;
   diet: string;
+  activePreviewId: string | null;
   onSend: (text: string) => void;
   onStop: () => void;
   onClearHistory: () => void;
@@ -103,10 +116,6 @@ function extractErrorCode(result: unknown): string | null {
   return null;
 }
 
-function formatAllergenLabel(raw: string): string {
-  return raw.replace(/_/g, " ");
-}
-
 function extractDishesFromTraces(traces?: ToolTrace[]): RecommendedDish[] {
   if (!traces || traces.length === 0) return [];
   // Prefer the latest search_dishes / get_menu trace that returned results
@@ -178,7 +187,7 @@ function safeStringify(value: unknown): string {
 }
 
 function renderInlineMarkdown(text: string): ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*)/g);
   return parts.map((part, idx) => {
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       return <strong key={idx}>{part.slice(2, -2)}</strong>;
@@ -189,6 +198,9 @@ function renderInlineMarkdown(text: string): ReactNode[] {
           {part.slice(1, -1)}
         </code>
       );
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return <em key={idx}>{part.slice(1, -1)}</em>;
     }
     return part;
   });
@@ -302,9 +314,26 @@ function formatMessageTime(iso?: string): string {
 }
 
 function ActivityTimeline({ traces }: { traces: ToolTrace[] }) {
-  const [expanded, setExpanded] = useState(false);
   const hasRunning = traces.some((t) => t.status === "running");
   const hasError = traces.some((t) => getFriendlyStep(t).isError);
+  const [expanded, setExpanded] = useState(hasError);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (hasError) setExpanded(true);
+  }, [hasError]);
+
+  async function copyTrace(trace: ToolTrace) {
+    try {
+      await navigator.clipboard.writeText(
+        safeStringify({ name: trace.name, args: trace.args, result: trace.result }),
+      );
+      setCopiedId(trace.id);
+      window.setTimeout(() => setCopiedId(null), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  }
 
   return (
     <div className={`activity-timeline ${hasError ? "activity-has-error" : ""}`}>
@@ -353,7 +382,20 @@ function ActivityTimeline({ traces }: { traces: ToolTrace[] }) {
                   </span>
                 </div>
                 <details className="activity-tech">
-                  <summary>Tool: {trace.name}</summary>
+                  <summary className="activity-tech-summary">
+                    <span>Technical trace · {trace.name}</span>
+                    <button
+                      type="button"
+                      className="btn-copy-mini"
+                      aria-label={`Copy JSON for ${trace.name}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        void copyTrace(trace);
+                      }}
+                    >
+                      {copiedId === trace.id ? <Check size={11} /> : <Copy size={11} />}
+                    </button>
+                  </summary>
                   {trace.args !== undefined && (
                     <pre className="trace-json">{safeStringify(trace.args)}</pre>
                   )}
@@ -394,6 +436,7 @@ export default function ChatPanel({
   streaming,
   city,
   diet,
+  activePreviewId,
   onSend,
   onStop,
   onClearHistory,
@@ -405,13 +448,21 @@ export default function ChatPanel({
   const [confirmClear, setConfirmClear] = useState(false);
   const [stickToBottom, setStickToBottom] = useState(true);
   const [addingId, setAddingId] = useState<string | null>(null);
-  const [addMsg, setAddMsg] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; isError: boolean } | null>(null);
   const [listening, setListening] = useState(false);
   const streamRef = useRef<HTMLDivElement | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const speechRef = useRef<SpeechRecognitionInstance | null>(null);
   const speechSupported = Boolean(getSpeechCtor());
+  const starterPrompts = buildStarterPrompts(city, diet);
+
+  useEffect(() => {
+    if (inputRef.current) {
+      inputRef.current.style.height = "auto";
+      inputRef.current.style.height = `${Math.min(140, inputRef.current.scrollHeight)}px`;
+    }
+  }, [input]);
 
   useEffect(() => {
     if (stickToBottom) {
@@ -460,22 +511,33 @@ export default function ChatPanel({
       if (text) setInput((prev) => (prev ? `${prev} ${text}` : text));
     };
     rec.onend = () => setListening(false);
-    rec.onerror = () => setListening(false);
-    speechRef.current = rec;
-    setListening(true);
-    rec.start();
+    rec.onerror = () => {
+      setListening(false);
+      setToast({ text: "Microphone access denied or unavailable.", isError: true });
+    };
+    try {
+      speechRef.current = rec;
+      setListening(true);
+      rec.start();
+    } catch {
+      setListening(false);
+      setToast({ text: "Could not start voice input.", isError: true });
+    }
   }
 
   async function handleQuickAdd(dish: RecommendedDish) {
     setAddingId(dish.id);
-    setAddMsg(null);
+    setToast(null);
     try {
       await addCartItem({ dish_id: dish.id, quantity: 1 });
-      setAddMsg(`Added ${dish.name} to cart.`);
+      setToast({ text: `Added ${dish.name} to cart.`, isError: false });
       onCartChanged();
-      window.setTimeout(() => setAddMsg(null), 3500);
+      window.setTimeout(() => setToast(null), 3500);
     } catch (err) {
-      setAddMsg(err instanceof Error ? err.message : "Could not add dish.");
+      setToast({
+        text: err instanceof Error ? err.message : "Could not add dish.",
+        isError: true,
+      });
     } finally {
       setAddingId(null);
     }
@@ -546,7 +608,7 @@ export default function ChatPanel({
               you&apos;ll love — and never place an order until you confirm.
             </p>
             <div className="prompt-chips">
-              {STARTER_PROMPTS.map((prompt) => (
+              {starterPrompts.map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
@@ -636,25 +698,40 @@ export default function ChatPanel({
                     </div>
                   )}
 
-                  {msg.preview && (
-                    <div className="chat-callout callout-preview">
-                      <div>
-                        <strong>Order preview ready</strong>
-                        <span>
-                          {msg.preview.restaurant_name ?? "Your cart"} ·{" "}
-                          {formatINR(msg.preview.total)}
-                          {msg.preview.is_high_value ? " · Extra confirm (> ₹2,000)" : ""}
-                        </span>
+                  {msg.preview && (() => {
+                    const isActivePreview =
+                      activePreviewId !== null &&
+                      msg.preview.confirmation_id === activePreviewId;
+                    return (
+                      <div className="chat-callout callout-preview">
+                        <div>
+                          <strong>
+                            {isActivePreview ? "Order preview ready" : "Earlier preview"}
+                          </strong>
+                          <span>
+                            {msg.preview.restaurant_name ?? "Your cart"} ·{" "}
+                            {formatINR(msg.preview.total)}
+                            {msg.preview.is_high_value
+                              ? " · Extra confirm (> ₹2,000)"
+                              : ""}
+                          </span>
+                        </div>
+                        {isActivePreview ? (
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={() => onJumpToCart(msg.preview)}
+                          >
+                            Review &amp; confirm →
+                          </button>
+                        ) : (
+                          <span className="preview-superseded-pill">
+                            Superseded
+                          </span>
+                        )}
                       </div>
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={() => onJumpToCart(msg.preview)}
-                      >
-                        Review &amp; confirm →
-                      </button>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   {msg.orderPlaced && (
                     <div className="chat-callout callout-success">
@@ -689,9 +766,20 @@ export default function ChatPanel({
         <div ref={endRef} />
       </div>
 
-      {addMsg && (
-        <div className="chat-toast" role="status">
-          {addMsg}
+      {toast && (
+        <div
+          className={`chat-toast ${toast.isError ? "chat-toast-error" : ""}`}
+          role={toast.isError ? "alert" : "status"}
+        >
+          <span>{toast.text}</span>
+          <button
+            type="button"
+            className="alert-close"
+            aria-label="Dismiss message"
+            onClick={() => setToast(null)}
+          >
+            ×
+          </button>
         </div>
       )}
 
@@ -709,9 +797,9 @@ export default function ChatPanel({
       )}
 
       <div className="composer-shell">
-        {messages.length > 0 && (
+        {messages.length > 0 && !activePreviewId && (
           <div className="composer-suggestions">
-            {STARTER_PROMPTS.slice(0, 3).map((prompt) => (
+            {starterPrompts.slice(0, 3).map((prompt) => (
               <button
                 key={prompt}
                 type="button"
@@ -729,7 +817,11 @@ export default function ChatPanel({
             ref={inputRef}
             className="composer-input"
             rows={1}
-            placeholder="Ask Genie for something spicy, Jain-friendly, or under ₹300…"
+            placeholder={
+              streaming
+                ? "Genie is replying… click Stop to interrupt"
+                : "Ask Genie for something spicy, Jain-friendly, or under ₹300…"
+            }
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
