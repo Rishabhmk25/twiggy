@@ -10,8 +10,10 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite:///./twiggy.db"
     dataset_dir: str = "./twiggy_genie_v1"
-    eval_token_rate_limit: int = 30
+    eval_token_rate_limit: int = 120
     eval_token_window_seconds: int = 60
+    trust_proxy_headers: bool = False
+    trusted_proxy_cidrs: str = ""
     delivery_speed_kmph: float = 25.0
     base_dispatch_minutes: int = 5
     fixed_clock_iso: str | None = None

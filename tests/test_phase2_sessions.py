@@ -137,3 +137,57 @@ def test_legacy_null_expiry_token_still_works(auth_client: TestClient, auth_fact
 
     resp = auth_client.get("/api/profile", headers={"Authorization": f"Bearer {token}"})
     assert resp.status_code == 200
+
+
+# --- TG-006: X-Forwarded-For trusted-proxy rate limiting ---
+
+
+def test_eval_token_limit_not_bypassable_by_xff(auth_client: TestClient, monkeypatch):
+    from backend.app.config import settings
+    from backend.app.services.rate_limit import eval_token_limiter
+
+    monkeypatch.setattr(settings, "trust_proxy_headers", False)
+    monkeypatch.setattr(settings, "trusted_proxy_cidrs", "")
+    monkeypatch.setattr(eval_token_limiter, "limit", 3)
+    eval_token_limiter.reset()
+    try:
+        for i in range(3):
+            r = auth_client.post(
+                "/api/eval/token",
+                headers={"X-Forwarded-For": f"10.0.0.{i + 1}"},
+                json={"city": "Bengaluru", "diet": "veg", "allergens": []},
+            )
+            assert r.status_code == 201, f"req {i + 1} got {r.status_code}"
+
+        # Rotating XFF must NOT bypass the limiter when proxy headers are untrusted
+        blocked = auth_client.post(
+            "/api/eval/token",
+            headers={"X-Forwarded-For": "203.0.113.99"},
+            json={"city": "Bengaluru", "diet": "veg", "allergens": []},
+        )
+        assert blocked.status_code == 429
+    finally:
+        eval_token_limiter.reset()
+
+
+def test_trusted_proxy_cidr_parses_xff_right_to_left(monkeypatch):
+    from types import SimpleNamespace
+
+    from backend.app.config import settings
+    from backend.app.services.rate_limit import get_client_ip
+
+    monkeypatch.setattr(settings, "trust_proxy_headers", False)
+    monkeypatch.setattr(settings, "trusted_proxy_cidrs", "10.0.0.0/8,127.0.0.1/32")
+
+    req = SimpleNamespace(
+        client=SimpleNamespace(host="10.0.0.5"),
+        headers={"x-forwarded-for": "1.2.3.4, 198.51.100.42, 10.0.0.2"},
+    )
+    assert get_client_ip(req) == "198.51.100.42"  # type: ignore[arg-type]
+
+    untrusted_req = SimpleNamespace(
+        client=SimpleNamespace(host="203.0.113.5"),
+        headers={"x-forwarded-for": "1.2.3.4"},
+    )
+    assert get_client_ip(untrusted_req) == "203.0.113.5"  # type: ignore[arg-type]
+

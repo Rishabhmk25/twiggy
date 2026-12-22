@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import math
 import threading
 import time
@@ -71,13 +72,53 @@ eval_token_limiter = SlidingWindowRateLimiter(
 )
 
 
+def _parse_trusted_networks(raw_cidrs: str) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
+    nets: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
+    for part in (raw_cidrs or "").split(","):
+        cleaned = part.strip()
+        if not cleaned:
+            continue
+        try:
+            nets.append(ipaddress.ip_network(cleaned, strict=False))
+        except ValueError:
+            continue
+    return nets
+
+
+def _ip_in_networks(
+    ip_str: str,
+    networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network],
+) -> bool:
+    if not networks:
+        return False
+    try:
+        addr = ipaddress.ip_address(ip_str)
+    except ValueError:
+        return False
+    return any(addr in net for net in networks)
+
+
 def get_client_ip(request: Request) -> str:
-    """Extract client IP address from a FastAPI request."""
-    forwarded_for = request.headers.get("x-forwarded-for")
-    if forwarded_for:
-        first_ip = forwarded_for.split(",", 1)[0].strip()
-        if first_ip:
-            return first_ip
-    if request.client and request.client.host:
-        return request.client.host
-    return "unknown"
+    """Extract client IP without blindly trusting client-supplied X-Forwarded-For.
+
+    Only honors ``X-Forwarded-For`` when ``TRUST_PROXY_HEADERS=true`` or when
+    the immediate peer address belongs to ``TRUSTED_PROXY_CIDRS``. Walks hops
+    right-to-left and returns the first untrusted address so a client cannot
+    spoof the leftmost entry.
+    """
+    peer = request.client.host if (request.client and request.client.host) else "unknown"
+    trusted_nets = _parse_trusted_networks(settings.trusted_proxy_cidrs)
+    trust_xff = bool(settings.trust_proxy_headers) or _ip_in_networks(peer, trusted_nets)
+
+    if trust_xff:
+        forwarded_for = request.headers.get("x-forwarded-for")
+        if forwarded_for:
+            hops = [h.strip() for h in forwarded_for.split(",") if h.strip()]
+            # Walk right-to-left skipping known trusted proxy hops.
+            for hop in reversed(hops):
+                if not trusted_nets or not _ip_in_networks(hop, trusted_nets):
+                    return hop
+            if hops:
+                return hops[0]
+
+    return peer
