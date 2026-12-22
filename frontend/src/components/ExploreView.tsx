@@ -73,6 +73,18 @@ export default function ExploreView({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!error) return;
+    const t = window.setTimeout(() => setError(null), 6000);
+    return () => window.clearTimeout(t);
+  }, [error]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = window.setTimeout(() => setNotice(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [notice]);
+
   const [restaurants, setRestaurants] = useState<RestaurantSummary[]>([]);
   const [dishes, setDishes] = useState<DishSearchItem[]>([]);
   const [selectedMenu, setSelectedMenu] = useState<MenuResponse | null>(null);
@@ -201,7 +213,19 @@ export default function ExploreView({
           </div>
         )}
 
-        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        {error && (
+          <div className="alert alert-error alert-dismissible" role="alert">
+            <span>{error}</span>
+            <button
+              type="button"
+              className="alert-close"
+              aria-label="Dismiss error"
+              onClick={() => setError(null)}
+            >
+              ×
+            </button>
+          </div>
+        )}
         {notice && (
           <div className="alert alert-success alert-with-action" role="status">
             <span>{notice}</span>
@@ -398,7 +422,19 @@ export default function ExploreView({
         ))}
       </div>
 
-      {error && <div className="alert alert-error" role="alert">{error}</div>}
+      {error && (
+          <div className="alert alert-error alert-dismissible" role="alert">
+            <span>{error}</span>
+            <button
+              type="button"
+              className="alert-close"
+              aria-label="Dismiss error"
+              onClick={() => setError(null)}
+            >
+              ×
+            </button>
+          </div>
+        )}
       {notice && (
         <div className="alert alert-success alert-with-action" role="status">
           <span>{notice}</span>

@@ -56,6 +56,10 @@ async function parseErrorMessage(res: Response): Promise<string> {
   try {
     const data = await res.json();
     if (typeof data?.detail === "string") return data.detail;
+    if (data?.detail && typeof data.detail === "object" && !Array.isArray(data.detail)) {
+      if (typeof data.detail.message === "string") return data.detail.message;
+      if (typeof data.detail.code === "string") return data.detail.code;
+    }
     if (Array.isArray(data?.detail)) {
       return data.detail
         .map((d: { msg?: string }) => d?.msg ?? JSON.stringify(d))
