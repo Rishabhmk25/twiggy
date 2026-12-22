@@ -44,6 +44,20 @@ IST = ZoneInfo("Asia/Kolkata")
 # ---------------------------------------------------------------------------
 
 
+def test_allergen_aliases_block_peanut_and_tree_nut(db_session: Session, make_user):
+    """Plural/alias user allergens ('peanuts', 'nuts') must block canonical dataset values ('peanut', 'tree_nut')."""
+    _user, profile, _tok = make_user(diet="nonveg", allergens=["peanuts", "nuts"])
+    now = datetime(2026, 12, 22, 13, 0, tzinfo=IST)
+
+    # D1668 = Kung Pao Chicken (Regular) with ['peanut', 'soy']
+    with pytest.raises(SafetyError):
+        add_to_cart(db_session, profile, "D1668", quantity=1, now=now)
+
+    # D0769 = Rasmalai (Large) with ['dairy', 'tree_nut']
+    with pytest.raises(SafetyError):
+        add_to_cart(db_session, profile, "D0769", quantity=1, now=now)
+
+
 def test_hidden_egg_in_brownie_blocked_for_egg_allergy(db_session: Session, make_user, fixed_now):
     _u, profile, _t = make_user(diet="egg", allergens=["egg"])
     with pytest.raises(SafetyError):

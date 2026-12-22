@@ -20,13 +20,50 @@ ALLOWED_VEG_TYPES = {"veg", "egg", "nonveg"}
 _WHITESPACE_RE = re.compile(r"\s+")
 
 
+_ALLERGEN_ALIASES: dict[str, str] = {
+    "peanuts": "peanut",
+    "groundnut": "peanut",
+    "groundnuts": "peanut",
+    "nut": "tree_nut",
+    "nuts": "tree_nut",
+    "tree nut": "tree_nut",
+    "tree nuts": "tree_nut",
+    "tree-nut": "tree_nut",
+    "tree-nuts": "tree_nut",
+    "tree_nuts": "tree_nut",
+    "treenut": "tree_nut",
+    "treenuts": "tree_nut",
+    "eggs": "egg",
+    "soya": "soy",
+    "soybean": "soy",
+    "soybeans": "soy",
+    "milk": "dairy",
+    "lactose": "dairy",
+    "wheat": "gluten",
+    "shellfishes": "shellfish",
+    "prawn": "shellfish",
+    "prawns": "shellfish",
+    "shrimp": "shellfish",
+}
+
+
+def canonicalize_allergen(raw: str) -> str:
+    """Normalize allergen strings to canonical singular dataset keys."""
+    val = _WHITESPACE_RE.sub(" ", raw.strip().lower())
+    if not val:
+        return ""
+    if val in _ALLERGEN_ALIASES:
+        return _ALLERGEN_ALIASES[val]
+    return val
+
+
 def _normalize_allergens(items: Iterable[str] | None) -> set[str]:
     if not items:
         return set()
     normalized: set[str] = set()
     for item in items:
         if isinstance(item, str):
-            val = item.strip().lower()
+            val = canonicalize_allergen(item)
             if val:
                 normalized.add(val)
     return normalized

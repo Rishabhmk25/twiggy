@@ -17,12 +17,11 @@ export const DIET_OPTIONS = [
 export const COMMON_ALLERGENS = [
   "dairy",
   "gluten",
-  "nuts",
-  "peanuts",
+  "peanut",
+  "tree_nut",
   "soy",
   "egg",
   "shellfish",
-  "sesame",
 ] as const;
 
 export type Diet = (typeof DIET_OPTIONS)[number]["value"];
