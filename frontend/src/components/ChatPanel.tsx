@@ -6,49 +6,85 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { formatINR } from "../api";
+import { addCartItem, formatINR } from "../api";
 import type { ChatMessage, ToolTrace } from "../types";
+import DietMark, { SpiceMeter } from "./DietMark";
 
 const STARTER_PROMPTS = [
-  "Find a veg meal under ₹300",
-  "Jain lunch, gluten free",
-  "Show open restaurants",
+  "Something spicy under ₹300.",
+  "Find me a vegetarian dinner.",
+  "Something Jain-friendly nearby.",
+  "Find something that arrives in 30 minutes.",
 ];
 
 interface ChatPanelProps {
   messages: ChatMessage[];
   streaming: boolean;
+  city: string;
+  diet: string;
   onSend: (text: string) => void;
   onStop: () => void;
   onClearHistory: () => void;
   onJumpToCart: () => void;
   onJumpToOrders: () => void;
+  onCartChanged: () => void;
 }
 
-function getRefusalLabel(trace: ToolTrace): string | null {
-  if (trace.status !== "error" && !isErrorResult(trace.result)) return null;
+interface RecommendedDish {
+  id: string;
+  name: string;
+  restaurant_name?: string;
+  price: number;
+  veg_type?: string;
+  jain_friendly?: boolean;
+  spice_level?: number;
+  allergens?: string[];
+  eta_minutes?: number;
+}
+
+function getFriendlyStep(trace: ToolTrace): { label: string; statusText: string; isError: boolean } {
   const code = extractErrorCode(trace.result);
-  if (!code) return "error";
-  const upper = code.toUpperCase();
-  if (upper.includes("SAFETY") || upper.includes("ALLERGEN") || upper.includes("DIET")) {
-    return "Blocked: safety rule";
-  }
-  if (upper.includes("CLOSED")) return "Blocked: closed";
-  if (upper.includes("BUDGET")) return "Blocked: over budget";
-  if (upper.includes("HIGH_VALUE")) return "Needs 2nd confirm";
-  if (upper.includes("INVALID_CONFIRMATION")) return "Invalid/stale confirm";
-  if (upper.includes("DIFFERENT_RESTAURANT")) return "One restaurant per cart";
-  if (upper.includes("CANCEL")) return "Cancel unavailable";
-  return "Blocked";
-}
+  let statusText =
+    trace.status === "running"
+      ? "Running…"
+      : trace.status === "error" || code
+        ? "Blocked"
+        : "Done";
 
-function isErrorResult(result: unknown): boolean {
-  return (
-    typeof result === "object" &&
-    result !== null &&
-    "error" in result &&
-    Boolean((result as { error?: unknown }).error)
-  );
+  if (code) {
+    const u = code.toUpperCase();
+    if (u.includes("SAFETY") || u.includes("ALLERGEN") || u.includes("DIET")) {
+      statusText = "Blocked · safety rule";
+    } else if (u.includes("CLOSED")) {
+      statusText = "Blocked · kitchen closed";
+    } else if (u.includes("BUDGET")) {
+      statusText = "Blocked · over budget";
+    } else if (u.includes("HIGH_VALUE")) {
+      statusText = "Needs 2nd confirm";
+    } else if (u.includes("CONFIRMATION")) {
+      statusText = "Invalid / stale confirm";
+    } else if (u.includes("DIFFERENT_RESTAURANT")) {
+      statusText = "One kitchen per cart";
+    }
+  }
+
+  const labelMap: Record<string, string> = {
+    search_restaurants: "Searching open restaurants",
+    search_dishes: "Checking dishes & dietary rules",
+    get_menu: "Reading restaurant menu",
+    add_to_cart: "Adding dish to cart",
+    update_cart_item: "Updating cart quantity",
+    view_cart: "Reviewing current cart",
+    preview_order: "Running safety check & preview",
+    track_order: "Checking order status",
+    cancel_order: "Cancelling order",
+  };
+
+  return {
+    label: labelMap[trace.name] ?? trace.name,
+    statusText,
+    isError: trace.status === "error" || Boolean(code),
+  };
 }
 
 function extractErrorCode(result: unknown): string | null {
@@ -59,55 +95,71 @@ function extractErrorCode(result: unknown): string | null {
   return null;
 }
 
-function ToolTraceBadge({ trace }: { trace: ToolTrace }) {
-  const [open, setOpen] = useState(false);
-  const refusalLabel = getRefusalLabel(trace);
-  const visualStatus = refusalLabel ? "error" : trace.status;
+function extractDishesFromTraces(traces?: ToolTrace[]): RecommendedDish[] {
+  if (!traces || traces.length === 0) return [];
+  const seen = new Set<string>();
+  const out: RecommendedDish[] = [];
 
-  return (
-    <div className={`trace-card trace-${visualStatus}`}>
-      <button
-        type="button"
-        className="trace-toggle"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-      >
-        <span className="trace-dot" aria-hidden="true" />
-        <span className="trace-label">
-          <strong>{trace.name}</strong>
-          <span className="trace-status">
-            {trace.status === "running"
-              ? "running…"
-              : refusalLabel ?? "done"}
-          </span>
-        </span>
-        <span className="trace-chevron" aria-hidden="true">
-          {open ? "▾" : "▸"}
-        </span>
-      </button>
+  for (const t of traces) {
+    if (t.status === "error" || !t.result || typeof t.result !== "object") continue;
+    const res = t.result as Record<string, unknown>;
+    let candidates: unknown[] = [];
+    let restNameFallback: string | undefined;
 
-      {open && (
-        <div className="trace-body">
-          {trace.args !== undefined && (
-            <div className="trace-section">
-              <div className="trace-section-title">Arguments</div>
-              <pre className="trace-json">
-                {safeStringify(trace.args)}
-              </pre>
-            </div>
-          )}
-          {trace.result !== undefined && (
-            <div className="trace-section">
-              <div className="trace-section-title">Result</div>
-              <pre className="trace-json">
-                {safeStringify(trace.result)}
-              </pre>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
+    if (t.name === "search_dishes" && Array.isArray(res.dishes)) {
+      candidates = res.dishes;
+    } else if (t.name === "get_menu" && Array.isArray(res.dishes)) {
+      candidates = res.dishes;
+      if (res.restaurant && typeof res.restaurant === "object") {
+        restNameFallback = String(
+          (res.restaurant as Record<string, unknown>).name ?? "",
+        );
+      }
+    }
+
+    for (const raw of candidates) {
+      if (!raw || typeof raw !== "object") continue;
+      const d = raw as Record<string, unknown>;
+      const id = typeof d.id === "string" ? d.id : "";
+      const name = typeof d.name === "string" ? d.name : "";
+      const price = typeof d.price === "number" ? d.price : NaN;
+      if (!id || !name || !Number.isFinite(price) || seen.has(id)) continue;
+      seen.add(id);
+      out.push({
+        id,
+        name,
+        restaurant_name:
+          typeof d.restaurant_name === "string"
+            ? d.restaurant_name
+            : restNameFallback,
+        price,
+        veg_type: typeof d.veg_type === "string" ? d.veg_type : undefined,
+        jain_friendly: Boolean(d.jain_friendly),
+        spice_level: typeof d.spice_level === "number" ? d.spice_level : undefined,
+        allergens: Array.isArray(d.allergens)
+          ? d.allergens.filter((x): x is string => typeof x === "string")
+          : undefined,
+        eta_minutes: typeof d.eta_minutes === "number" ? d.eta_minutes : undefined,
+      });
+      if (out.length >= 4) return out;
+    }
+  }
+  return out;
+}
+
+function safeStringify(value: unknown): string {
+  if (typeof value === "string") {
+    try {
+      return JSON.stringify(JSON.parse(value), null, 2);
+    } catch {
+      return value;
+    }
+  }
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
 }
 
 function renderInlineMarkdown(text: string): ReactNode[] {
@@ -151,18 +203,16 @@ function SafeMarkdown({ content }: { content: string }) {
       return;
     }
     flushList(idx);
-    if (line.trim() === "") {
-      return;
+    if (line.trim() !== "") {
+      blocks.push(
+        <p key={`p-${idx}`} className="md-p">
+          {renderInlineMarkdown(line)}
+        </p>,
+      );
     }
-    blocks.push(
-      <p key={`p-${idx}`} className="md-p">
-        {renderInlineMarkdown(line)}
-      </p>,
-    );
   });
   flushList(lines.length);
-
-  return <div className="msg-text md-content">{blocks}</div>;
+  return <div className="md-content">{blocks}</div>;
 }
 
 function formatMessageTime(iso?: string): string {
@@ -172,36 +222,113 @@ function formatMessageTime(iso?: string): string {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-function safeStringify(value: unknown): string {
-  if (typeof value === "string") {
-    try {
-      return JSON.stringify(JSON.parse(value), null, 2);
-    } catch {
-      return value;
-    }
-  }
-  try {
-    return JSON.stringify(value, null, 2);
-  } catch {
-    return String(value);
-  }
+function ActivityTimeline({ traces }: { traces: ToolTrace[] }) {
+  const [expanded, setExpanded] = useState(false);
+  const hasRunning = traces.some((t) => t.status === "running");
+  const hasError = traces.some((t) => getFriendlyStep(t).isError);
+
+  return (
+    <div className={`activity-timeline ${hasError ? "activity-has-error" : ""}`}>
+      <button
+        type="button"
+        className="activity-toggle"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((v) => !v)}
+      >
+        <span
+          className={`activity-dot ${
+            hasRunning ? "dot-running" : hasError ? "dot-error" : "dot-ok"
+          }`}
+          aria-hidden="true"
+        />
+        <span className="activity-summary">
+          {hasRunning
+            ? "Genie is checking live kitchens…"
+            : hasError
+              ? `${traces.length} checks · guardrail triggered`
+              : `${traces.length} verified ${traces.length === 1 ? "step" : "steps"}`}
+        </span>
+        <span className="activity-toggle-label">
+          {expanded ? "Hide activity ▴" : "View activity ▾"}
+        </span>
+      </button>
+
+      {expanded && (
+        <ol className="activity-steps">
+          {traces.map((trace) => {
+            const meta = getFriendlyStep(trace);
+            return (
+              <li key={trace.id} className="activity-step">
+                <div className="activity-step-head">
+                  <span className="activity-step-label">{meta.label}</span>
+                  <span
+                    className={`activity-step-status ${
+                      meta.isError ? "step-err" : trace.status === "running" ? "step-run" : "step-ok"
+                    }`}
+                  >
+                    {meta.statusText}
+                  </span>
+                </div>
+                <details className="activity-tech">
+                  <summary>Tool: {trace.name}</summary>
+                  {trace.args !== undefined && (
+                    <pre className="trace-json">{safeStringify(trace.args)}</pre>
+                  )}
+                  {trace.result !== undefined && (
+                    <pre className="trace-json">{safeStringify(trace.result)}</pre>
+                  )}
+                </details>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+interface SpeechRecognitionInstance {
+  lang: string;
+  interimResults: boolean;
+  onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+function getSpeechCtor(): (new () => SpeechRecognitionInstance) | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as {
+    SpeechRecognition?: new () => SpeechRecognitionInstance;
+    webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
+  };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
 export default function ChatPanel({
   messages,
   streaming,
+  city,
+  diet,
   onSend,
   onStop,
   onClearHistory,
   onJumpToCart,
   onJumpToOrders,
+  onCartChanged,
 }: ChatPanelProps) {
   const [input, setInput] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
   const [stickToBottom, setStickToBottom] = useState(true);
+  const [addingId, setAddingId] = useState<string | null>(null);
+  const [addMsg, setAddMsg] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
   const streamRef = useRef<HTMLDivElement | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const speechRef = useRef<SpeechRecognitionInstance | null>(null);
+  const speechSupported = Boolean(getSpeechCtor());
 
   useEffect(() => {
     if (stickToBottom) {
@@ -212,8 +339,7 @@ export default function ChatPanel({
   function handleStreamScroll() {
     const el = streamRef.current;
     if (!el) return;
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    setStickToBottom(distanceFromBottom < 80);
+    setStickToBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 90);
   }
 
   function submitCurrent() {
@@ -235,83 +361,116 @@ export default function ChatPanel({
     }
   }
 
-  function handleStarter(prompt: string) {
-    if (streaming) return;
-    onSend(prompt);
-    inputRef.current?.focus();
+  function toggleVoice() {
+    const Ctor = getSpeechCtor();
+    if (!Ctor) return;
+    if (listening) {
+      speechRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    const rec = new Ctor();
+    rec.lang = "en-IN";
+    rec.interimResults = false;
+    rec.onresult = (ev) => {
+      const text = ev.results?.[0]?.[0]?.transcript ?? "";
+      if (text) setInput((prev) => (prev ? `${prev} ${text}` : text));
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => setListening(false);
+    speechRef.current = rec;
+    setListening(true);
+    rec.start();
+  }
+
+  async function handleQuickAdd(dish: RecommendedDish) {
+    setAddingId(dish.id);
+    setAddMsg(null);
+    try {
+      await addCartItem({ dish_id: dish.id, quantity: 1 });
+      setAddMsg(`Added ${dish.name} to cart.`);
+      onCartChanged();
+      window.setTimeout(() => setAddMsg(null), 3500);
+    } catch (err) {
+      setAddMsg(err instanceof Error ? err.message : "Could not add dish.");
+    } finally {
+      setAddingId(null);
+    }
   }
 
   return (
-    <section className="panel chat-panel" aria-label="Twiggy Genie Chat">
-      <div className="panel-header">
-        <div className="panel-title-group">
-          <h2>Genie</h2>
-          <span className={`chat-status-inline ${streaming ? "chat-status-active" : ""}`}>
-            <span className="chat-status-dot" aria-hidden="true" />
-            {streaming ? "Thinking…" : "Ready"}
+    <section className="chat-workspace" aria-label="Twiggy Genie chat">
+      <div className="chat-topbar">
+        <div className="chat-topbar-left">
+          <span className="chat-topbar-title">Genie</span>
+          <span className={`chat-live-pill ${streaming ? "is-streaming" : ""}`}>
+            <span className="chat-live-dot" aria-hidden="true" />
+            {streaming ? "Thinking…" : `${city} · ${diet}`}
           </span>
         </div>
-        {confirmClear ? (
-          <div className="inline-confirm" role="group" aria-label="Confirm clearing chat history">
+
+        {messages.length > 0 &&
+          (confirmClear ? (
+            <div className="inline-confirm" role="group" aria-label="Confirm clear conversation">
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                onClick={() => {
+                  setConfirmClear(false);
+                  onClearHistory();
+                }}
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setConfirmClear(false)}
+              >
+                Keep
+              </button>
+            </div>
+          ) : (
             <button
               type="button"
-              className="btn btn-danger btn-sm"
-              onClick={() => {
-                setConfirmClear(false);
-                onClearHistory();
-              }}
+              className="btn-link-muted"
+              disabled={streaming}
+              onClick={() => setConfirmClear(true)}
             >
-              Yes, clear
+              Clear history
             </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => setConfirmClear(false)}
-            >
-              Keep
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => setConfirmClear(true)}
-            disabled={streaming || messages.length === 0}
-            title="Clear chat history"
-          >
-            Clear history
-          </button>
-        )}
+          ))}
       </div>
 
       <div
-        className="chat-stream"
+        className="chat-feed"
         role="log"
         aria-live="polite"
         ref={streamRef}
         onScroll={handleStreamScroll}
       >
         {messages.length === 0 ? (
-          <div className="chat-empty">
-            <div className="chat-empty-mark" aria-hidden="true">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                <path d="M4 13h16a8 8 0 0 1-16 0Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-                <path d="M9 7c0 1.4-1 2.1-1 3.3M14.5 5.5c0 1.7-1 2.4-1 3.8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-              </svg>
+          <div className="welcome-stage">
+            <div className="welcome-plate" aria-hidden="true">
+              <span>{city}</span>
+              <span className="welcome-plate-dot">·</span>
+              <span className="capitalize">{diet} safe</span>
             </div>
-            <h3>What are you craving today?</h3>
-            <p>
-              Tell Genie your mood, budget, or dietary rule. It checks open
-              kitchens, enforces your allergens, and prepares a preview before
-              you confirm.
+            <h1 className="welcome-headline">Craving something good?</h1>
+            <p className="welcome-copy">
+              Tell Genie what you&apos;re in the mood for. I&apos;ll find something
+              you&apos;ll love — and never place an order until you confirm.
             </p>
-            <div className="starter-grid">
+            <div className="prompt-chips">
               {STARTER_PROMPTS.map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
-                  className="starter-chip"
-                  onClick={() => handleStarter(prompt)}
+                  className="prompt-chip"
+                  onClick={() => {
+                    onSend(prompt);
+                    inputRef.current?.focus();
+                  }}
                 >
                   {prompt}
                 </button>
@@ -319,88 +478,138 @@ export default function ChatPanel({
             </div>
           </div>
         ) : (
-          messages.map((msg) => (
-            <article
-              key={msg.id}
-              className={`msg-row msg-${msg.role} ${msg.isError ? "msg-error" : ""}`}
-            >
-              <div className="msg-avatar" aria-hidden="true">
-                {msg.role === "user" ? "You" : "TG"}
-              </div>
-              <div className="msg-stack">
-                {msg.traces && msg.traces.length > 0 && (
-                  <div className="trace-list" aria-label="Tool traces">
-                    {msg.traces.map((trace) => (
-                      <ToolTraceBadge key={trace.id} trace={trace} />
-                    ))}
-                  </div>
-                )}
+          messages.map((msg) => {
+            const recs =
+              msg.role === "assistant"
+                ? extractDishesFromTraces(msg.traces)
+                : [];
+            return (
+              <article
+                key={msg.id}
+                className={`msg-entry msg-entry-${msg.role} ${msg.isError ? "msg-entry-err" : ""}`}
+              >
+                <div className="msg-inner">
+                  {msg.traces && msg.traces.length > 0 && (
+                    <ActivityTimeline traces={msg.traces} />
+                  )}
 
-                {(msg.content || (msg.role === "assistant" && streaming)) && (
-                  <div className="msg-bubble">
-                    {msg.content ? (
-                      <SafeMarkdown content={msg.content} />
-                    ) : (
-                      <span className="typing-dots" aria-label="Thinking">
-                        <span />
-                        <span />
-                        <span />
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                {msg.timestamp && formatMessageTime(msg.timestamp) && (
-                  <time className="msg-time" dateTime={msg.timestamp}>
-                    {formatMessageTime(msg.timestamp)}
-                  </time>
-                )}
-
-                {msg.preview && (
-                  <div className="inline-callout callout-preview">
-                    <div>
-                      <strong>Order Preview Ready</strong>
-                      <span>
-                        {msg.preview.restaurant_name ?? "Your cart"} ·{" "}
-                        {formatINR(msg.preview.total)}
-                        {msg.preview.is_high_value ? " · High-value confirm required" : ""}
-                      </span>
+                  {(msg.content || (msg.role === "assistant" && streaming)) && (
+                    <div className="msg-bubble-clean">
+                      {msg.content ? (
+                        <SafeMarkdown content={msg.content} />
+                      ) : (
+                        <span className="typing-dots" aria-label="Thinking">
+                          <span />
+                          <span />
+                          <span />
+                        </span>
+                      )}
                     </div>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={onJumpToCart}
-                    >
-                      Review &amp; Confirm →
-                    </button>
-                  </div>
-                )}
+                  )}
 
-                {msg.orderPlaced && (
-                  <div className="inline-callout callout-success">
-                    <div>
-                      <strong>Order Placed!</strong>
-                      <span>
-                        {"id" in msg.orderPlaced && msg.orderPlaced.id
-                          ? `Order #${String(msg.orderPlaced.id).slice(0, 8)}`
-                          : "Your order has been confirmed."}
-                      </span>
+                  {recs.length > 0 && (
+                    <div className="inline-rec-grid" aria-label="Matching dishes">
+                      {recs.map((dish) => (
+                        <div key={dish.id} className="inline-rec-card">
+                          <div className="inline-rec-top">
+                            <DietMark vegType={dish.veg_type} size={13} />
+                            <strong>{dish.name}</strong>
+                            {dish.jain_friendly && (
+                              <span className="tag-jain">Jain</span>
+                            )}
+                          </div>
+                          <div className="inline-rec-meta">
+                            {dish.restaurant_name && (
+                              <span>{dish.restaurant_name}</span>
+                            )}
+                            <strong className="tabular">{formatINR(dish.price)}</strong>
+                            {dish.eta_minutes != null && (
+                              <span className="tabular">{dish.eta_minutes}m</span>
+                            )}
+                            {dish.spice_level != null && (
+                              <SpiceMeter level={dish.spice_level} />
+                            )}
+                          </div>
+                          {dish.allergens && dish.allergens.length > 0 && (
+                            <div className="allergen-pill-row">
+                              {dish.allergens.map((a) => (
+                                <span key={a} className="allergen-tag">
+                                  Contains {a}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm inline-rec-btn"
+                            disabled={addingId === dish.id}
+                            onClick={() => void handleQuickAdd(dish)}
+                          >
+                            {addingId === dish.id ? "Adding…" : "Add to cart"}
+                          </button>
+                        </div>
+                      ))}
                     </div>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={onJumpToOrders}
-                    >
-                      Track Order →
-                    </button>
-                  </div>
-                )}
-              </div>
-            </article>
-          ))
+                  )}
+
+                  {msg.preview && (
+                    <div className="chat-callout callout-preview">
+                      <div>
+                        <strong>Order preview ready</strong>
+                        <span>
+                          {msg.preview.restaurant_name ?? "Your cart"} ·{" "}
+                          {formatINR(msg.preview.total)}
+                          {msg.preview.is_high_value ? " · Extra confirm (> ₹2,000)" : ""}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={onJumpToCart}
+                      >
+                        Review &amp; confirm →
+                      </button>
+                    </div>
+                  )}
+
+                  {msg.orderPlaced && (
+                    <div className="chat-callout callout-success">
+                      <div>
+                        <strong>Order confirmed</strong>
+                        <span>
+                          {"id" in msg.orderPlaced && msg.orderPlaced.id
+                            ? `Order #${String(msg.orderPlaced.id).slice(0, 8)}`
+                            : "Placed safely after your confirmation."}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={onJumpToOrders}
+                      >
+                        Track order →
+                      </button>
+                    </div>
+                  )}
+
+                  {msg.timestamp && formatMessageTime(msg.timestamp) && (
+                    <time className="msg-time" dateTime={msg.timestamp}>
+                      {formatMessageTime(msg.timestamp)}
+                    </time>
+                  )}
+                </div>
+              </article>
+            );
+          })
         )}
         <div ref={endRef} />
       </div>
+
+      {addMsg && (
+        <div className="chat-toast" role="status">
+          {addMsg}
+        </div>
+      )}
 
       {!stickToBottom && messages.length > 0 && (
         <button
@@ -415,51 +624,70 @@ export default function ChatPanel({
         </button>
       )}
 
-      <div className="chat-composer-wrap">
+      <div className="composer-shell">
         {messages.length > 0 && (
-          <div className="starter-strip">
-            {STARTER_PROMPTS.map((prompt) => (
+          <div className="composer-suggestions">
+            {STARTER_PROMPTS.slice(0, 3).map((prompt) => (
               <button
                 key={prompt}
                 type="button"
-                className="starter-mini"
-                onClick={() => handleStarter(prompt)}
+                className="suggestion-mini"
                 disabled={streaming}
+                onClick={() => onSend(prompt)}
               >
                 {prompt}
               </button>
             ))}
           </div>
         )}
-        <form className="chat-composer" onSubmit={handleSubmit}>
+        <form className="composer-box" onSubmit={handleSubmit}>
           <textarea
             ref={inputRef}
-            className="chat-input"
+            className="composer-input"
             rows={1}
-            placeholder="Ask Twiggy Genie (e.g. 'Add 2 paneer bowls under ₹400')…"
+            placeholder="Ask Genie for something spicy, Jain-friendly, or under ₹300…"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             disabled={streaming}
             aria-label="Message Twiggy Genie"
           />
-          {streaming ? (
-            <button
-              type="button"
-              className="btn btn-danger"
-              onClick={onStop}
-            >
-              Stop
-            </button>
-          ) : (
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={!input.trim()}
-            >
-              Send
-            </button>
-          )}
+          <div className="composer-actions">
+            {speechSupported && (
+              <button
+                type="button"
+                className={`btn-voice ${listening ? "btn-voice-active" : ""}`}
+                onClick={toggleVoice}
+                aria-label={listening ? "Stop voice input" : "Start voice input"}
+                title={listening ? "Listening…" : "Voice input"}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" strokeWidth="1.8" />
+                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                </svg>
+              </button>
+            )}
+            {streaming ? (
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                onClick={onStop}
+              >
+                Stop
+              </button>
+            ) : (
+              <button
+                type="submit"
+                className="btn btn-primary btn-send"
+                disabled={!input.trim()}
+                aria-label="Send message"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M12 19V5M6 11l6-6 6 6" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            )}
+          </div>
         </form>
       </div>
     </section>

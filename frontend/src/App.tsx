@@ -1,117 +1,125 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ApiError,
+  clearStoredToken,
   cancelOrder,
   checkHealth,
   clearCart,
   clearChatHistory,
-  clearStoredToken,
   confirmOrder,
   fetchCart,
   fetchChatHistory,
   fetchOrders,
   fetchProfile,
+  formatINR,
   getStoredToken,
   previewCart,
   setStoredToken,
   streamChat,
   updateCartItemQty,
 } from "./api";
-import AuthGate from "./components/AuthGate";
-import CartOrdersPanel, { type SideTab } from "./components/CartOrdersPanel";
-import ChatPanel from "./components/ChatPanel";
-import ProfileModal from "./components/ProfileModal";
 import type {
   Cart,
-  ChatHistoryEntry,
   ChatMessage,
-  ChatStreamEvent,
   Order,
   OrderPreview,
   Profile,
   ToolTrace,
   UserInfo,
 } from "./types";
+import AuthGate from "./components/AuthGate";
+import CartDrawer from "./components/CartDrawer";
+import ChatPanel from "./components/ChatPanel";
+import ExploreView from "./components/ExploreView";
+import OrdersView from "./components/OrdersView";
+import PreferencesView from "./components/PreferencesView";
+import Sidebar, { type AppView } from "./components/Sidebar";
 
 type HealthState = "checking" | "ok" | "error";
 
-const HEALTH_POLL_INTERVAL_MS = 15_000;
-const ORDERS_POLL_INTERVAL_MS = 10_000;
+const USER_LABEL_KEY = "twiggy_genie_user_label";
 
 function makeId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function normalizeHistoryEntry(entry: ChatHistoryEntry, idx: number): ChatMessage | null {
-  const role = entry.role;
-  if (role === "tool") return null;
-  const content =
-    typeof entry.content === "string"
-      ? entry.content
-      : typeof entry.message === "string"
-        ? entry.message
-        : "";
-  const traces: ToolTrace[] = [];
-  if (Array.isArray(entry.traces)) {
-    traces.push(...entry.traces);
-  } else if (Array.isArray(entry.tool_calls)) {
-    for (let i = 0; i < entry.tool_calls.length; i += 1) {
-      const tc = entry.tool_calls[i];
-      traces.push({
-        id: tc.id ?? `hist-tc-${idx}-${i}`,
-        name: tc.name ?? "tool",
-        args: tc.args,
-        result: tc.result,
-        status: "done",
+function normalizeHistoryMessages(
+  rows: Array<{
+    id?: string | number;
+    role?: string;
+    content?: string;
+    tool_calls?: Array<Record<string, unknown>> | null;
+    created_at?: string;
+  }>,
+): ChatMessage[] {
+  return rows.map((row, idx) => {
+    const traces: ToolTrace[] = [];
+    if (Array.isArray(row.tool_calls)) {
+      row.tool_calls.forEach((tc, tIdx) => {
+        if (tc && typeof tc === "object" && typeof tc.name === "string") {
+          traces.push({
+            id: `${row.id ?? idx}-t-${tIdx}`,
+            name: tc.name,
+            args: tc.args ?? tc.arguments ?? tc.input,
+            result: tc.result ?? tc.output,
+            status: tc.error ? "error" : "done",
+          });
+        }
       });
     }
-  }
-  if (!content && traces.length === 0) return null;
-  return {
-    id: entry.id ?? `hist-${idx}`,
-    role: role === "user" || role === "system" ? role : "assistant",
-    content,
-    timestamp: entry.created_at ?? entry.timestamp,
-    traces: traces.length > 0 ? traces : undefined,
-  };
+    const role = row.role === "user" ? "user" : "assistant";
+    return {
+      id: String(row.id ?? `hist-${idx}`),
+      role,
+      content: row.content ?? "",
+      traces: traces.length > 0 ? traces : undefined,
+      timestamp: row.created_at,
+    };
+  });
 }
 
-function extractPreview(event: ChatStreamEvent): OrderPreview | null {
-  const candidate =
-    event.preview && typeof event.preview === "object"
-      ? (event.preview as OrderPreview)
-      : event.data && typeof event.data === "object"
-        ? (event.data as OrderPreview)
-        : (event as unknown as OrderPreview);
-  if (candidate && typeof candidate.confirmation_id === "string") {
-    return candidate;
+function asPreview(raw: unknown): OrderPreview | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.confirmation_id !== "string") return null;
+  return obj as unknown as OrderPreview;
+}
+
+function parsePreviewFromToolResult(
+  name: string,
+  result: unknown,
+): OrderPreview | null {
+  if (name !== "preview_order" || !result || typeof result !== "object") {
+    return null;
   }
-  return null;
+  const direct = asPreview(result);
+  if (direct) return direct;
+  const nested = (result as Record<string, unknown>).preview;
+  return asPreview(nested);
 }
 
 export default function App() {
   const [health, setHealth] = useState<HealthState>("checking");
-  const [healthDetail, setHealthDetail] = useState("Checking API…");
+  const [healthDetail, setHealthDetail] = useState("Checking…");
 
   const [token, setToken] = useState<string | null>(() => getStoredToken());
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [userLabel, setUserLabel] = useState<string | null>(null);
-  const [authBooting, setAuthBooting] = useState<boolean>(() => Boolean(getStoredToken()));
-  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [userLabel, setUserLabel] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(USER_LABEL_KEY);
+    } catch {
+      return null;
+    }
+  });
+  const [authBooting, setAuthBooting] = useState(Boolean(getStoredToken()));
+
+  const [activeView, setActiveView] = useState<AppView>("chat");
+  const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false);
+  const [cartMobileOpen, setCartMobileOpen] = useState(false);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
-  const sidePanelRef = useRef<HTMLDivElement | null>(null);
-  const [confirmDemoSignOut, setConfirmDemoSignOut] = useState(false);
 
-  function scrollSidePanelOnMobile() {
-    if (typeof window !== "undefined" && window.innerWidth <= 960) {
-      sidePanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }
-
-  const [sideTab, setSideTab] = useState<SideTab>("cart");
   const [cart, setCart] = useState<Cart | null>(null);
   const [cartLoading, setCartLoading] = useState(false);
   const [preview, setPreview] = useState<OrderPreview | null>(null);
@@ -121,14 +129,13 @@ export default function App() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
-  // Auto-dismiss transient success notices after 4s
   useEffect(() => {
     if (!actionNotice) return;
     const t = window.setTimeout(() => setActionNotice(null), 4000);
     return () => window.clearTimeout(t);
   }, [actionNotice]);
 
-  // Health check polling
+  // Health polling
   useEffect(() => {
     let active = true;
     async function poll() {
@@ -136,30 +143,34 @@ export default function App() {
         await checkHealth();
         if (!active) return;
         setHealth("ok");
-        setHealthDetail("API healthy");
-      } catch (err) {
+        setHealthDetail("Online");
+      } catch {
         if (!active) return;
         setHealth("error");
-        if (err instanceof ApiError) {
-          setHealthDetail(`API error (${err.status})`);
-        } else {
-          setHealthDetail("API unreachable");
-        }
+        setHealthDetail("Offline");
       }
     }
     void poll();
-    const timer = window.setInterval(() => {
-      void poll();
-    }, HEALTH_POLL_INTERVAL_MS);
+    const id = window.setInterval(poll, 30000);
     return () => {
       active = false;
-      window.clearInterval(timer);
+      window.clearInterval(id);
     };
+  }, []);
+
+  const clearFeedback = useCallback(() => {
+    setActionError(null);
+    setActionNotice(null);
   }, []);
 
   const handleSignOut = useCallback(() => {
     abortRef.current?.abort();
     clearStoredToken();
+    try {
+      localStorage.removeItem(USER_LABEL_KEY);
+    } catch {
+      // ignore storage errors
+    }
     setToken(null);
     setProfile(null);
     setUserLabel(null);
@@ -167,18 +178,23 @@ export default function App() {
     setCart(null);
     setPreview(null);
     setOrders([]);
-    setActionError(null);
-    setActionNotice(null);
-    setSideTab("cart");
-  }, []);
+    setActiveView("chat");
+    setSidebarMobileOpen(false);
+    setCartMobileOpen(false);
+    clearFeedback();
+  }, [clearFeedback]);
 
   const refreshCart = useCallback(async () => {
+    if (!getStoredToken()) return;
     setCartLoading(true);
     try {
       const next = await fetchCart();
       setCart(next);
+      if (next.is_empty || next.items.length === 0) {
+        setPreview(null);
+      }
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
+      if (err instanceof Error && err.message.includes("401")) {
         handleSignOut();
       }
     } finally {
@@ -187,12 +203,13 @@ export default function App() {
   }, [handleSignOut]);
 
   const refreshOrders = useCallback(async () => {
+    if (!getStoredToken()) return;
     setOrdersLoading(true);
     try {
-      const next = await fetchOrders();
-      setOrders(next);
+      const list = await fetchOrders();
+      setOrders(list);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
+      if (err instanceof Error && err.message.includes("401")) {
         handleSignOut();
       }
     } finally {
@@ -200,61 +217,49 @@ export default function App() {
     }
   }, [handleSignOut]);
 
-  const refreshHistory = useCallback(async () => {
-    try {
-      const raw = await fetchChatHistory();
-      const normalized = raw
-        .map((entry, idx) => normalizeHistoryEntry(entry, idx))
-        .filter((m): m is ChatMessage => m !== null);
-      setMessages(normalized);
-    } catch {
-      // ignore if history endpoint is empty/unavailable
-    }
-  }, []);
+  const loadWorkspaceData = useCallback(async () => {
+    await Promise.allSettled([
+      fetchChatHistory().then((rows) => setMessages(normalizeHistoryMessages(rows))),
+      refreshCart(),
+      refreshOrders(),
+    ]);
+  }, [refreshCart, refreshOrders]);
 
-  // Bootstrap session if token exists in localStorage
+  // Restore session
   useEffect(() => {
-    if (!token) {
+    const existing = getStoredToken();
+    if (!existing) {
       setAuthBooting(false);
       return;
     }
     let active = true;
-    async function boot() {
-      setAuthBooting(true);
+    (async () => {
       try {
-        const prof = await fetchProfile();
+        const p = await fetchProfile();
         if (!active) return;
-        setProfile(prof);
-        await Promise.allSettled([
-          refreshCart(),
-          refreshOrders(),
-          refreshHistory(),
-        ]);
-      } catch (err) {
+        setToken(existing);
+        setProfile(p);
+        await loadWorkspaceData();
+      } catch {
         if (!active) return;
-        if (err instanceof ApiError && err.status === 401) {
-          handleSignOut();
-        }
+        handleSignOut();
       } finally {
         if (active) setAuthBooting(false);
       }
-    }
-    void boot();
+    })();
     return () => {
       active = false;
     };
-  }, [token, refreshCart, refreshOrders, refreshHistory, handleSignOut]);
+  }, [handleSignOut, loadWorkspaceData]);
 
-  // Auto-refresh orders when enabled & on Orders tab
+  // Auto-refresh orders while viewing Orders tab
   useEffect(() => {
-    if (!token || !profile || !autoRefreshOrders || sideTab !== "orders") {
-      return;
-    }
-    const timer = window.setInterval(() => {
+    if (!token || !autoRefreshOrders || activeView !== "orders") return;
+    const id = window.setInterval(() => {
       void refreshOrders();
-    }, ORDERS_POLL_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [token, profile, autoRefreshOrders, sideTab, refreshOrders]);
+    }, 10000);
+    return () => window.clearInterval(id);
+  }, [token, autoRefreshOrders, activeView, refreshOrders]);
 
   function handleAuthenticated(payload: {
     token: string;
@@ -262,27 +267,31 @@ export default function App() {
     user?: UserInfo | null;
   }) {
     setStoredToken(payload.token);
+    const label = payload.user?.email ?? "Signed in";
+    try {
+      localStorage.setItem(USER_LABEL_KEY, label);
+    } catch {
+      // ignore
+    }
     setToken(payload.token);
     setProfile(payload.profile);
-    setUserLabel(payload.user?.email ?? null);
-    setActionError(null);
-    setActionNotice(null);
-  }
-
-  function clearFeedback() {
-    setActionError(null);
-    setActionNotice(null);
+    setUserLabel(label);
+    setActiveView("chat");
+    clearFeedback();
+    void loadWorkspaceData();
   }
 
   async function handleSendChat(text: string) {
+    if (!text.trim() || streaming) return;
     clearFeedback();
+
     const userMsg: ChatMessage = {
-      id: makeId("user"),
+      id: makeId("u"),
       role: "user",
       content: text,
       timestamp: new Date().toISOString(),
     };
-    const assistantId = makeId("asst");
+    const assistantId = makeId("a");
     const assistantMsg: ChatMessage = {
       id: assistantId,
       role: "assistant",
@@ -309,166 +318,156 @@ export default function App() {
     try {
       await streamChat(
         text,
-        (event) => {
-          if (event.type === "token") {
-            const chunk =
-              typeof event.text === "string"
-                ? event.text
-                : typeof event.content === "string"
-                  ? event.content
-                  : typeof event.delta === "string"
-                    ? event.delta
-                    : typeof event.token === "string"
-                      ? event.token
-                      : "";
-            if (chunk) {
-              patchAssistant((m) => ({ ...m, content: m.content + chunk }));
-            }
-          } else if (event.type === "tool_call") {
-            const traceName =
-              typeof event.name === "string"
-                ? event.name
-                : typeof event.tool === "string"
-                  ? event.tool
-                  : "tool_call";
-            const traceId =
-              typeof event.id === "string"
-                ? event.id
-                : typeof event.call_id === "string"
-                  ? event.call_id
-                  : makeId("tc");
-            const args =
-              event.args !== undefined
-                ? event.args
-                : event.arguments !== undefined
-                  ? event.arguments
-                  : event.input;
+        (ev) => {
+          const type = String(ev.type || "");
+          if (type === "token" && typeof ev.text === "string") {
+            patchAssistant((m) => ({ ...m, content: m.content + ev.text }));
+            return;
+          }
+          if (type === "tool_call") {
+            const name = String(ev.name ?? "tool");
+            const args = ev.args ?? ev.arguments ?? ev.input;
+            const trace: ToolTrace = {
+              id: makeId("t"),
+              name,
+              args,
+              status: "running",
+            };
             patchAssistant((m) => ({
               ...m,
-              traces: [
-                ...(m.traces ?? []),
-                { id: traceId, name: traceName, args, status: "running" },
-              ],
+              traces: [...(m.traces ?? []), trace],
             }));
-          } else if (event.type === "tool_result") {
-            const traceName =
-              typeof event.name === "string"
-                ? event.name
-                : typeof event.tool === "string"
-                  ? event.tool
-                  : undefined;
-            const traceId =
-              typeof event.id === "string"
-                ? event.id
-                : typeof event.call_id === "string"
-                  ? event.call_id
-                  : undefined;
-            const result =
-              event.result !== undefined
-                ? event.result
-                : event.output !== undefined
-                  ? event.output
-                  : event.data;
-            const isErr = Boolean(event.error || event.is_error);
-
-            if (
-              traceName &&
-              /cart|preview|order/i.test(traceName)
-            ) {
+            if (name.includes("cart") || name === "preview_order") {
               shouldRefreshCart = true;
-              if (/order/i.test(traceName)) shouldRefreshOrders = true;
             }
-
+            return;
+          }
+          if (type === "tool_result") {
+            const name = String(ev.name ?? "tool");
+            const result = ev.result ?? ev.output;
+            const isErr = Boolean(
+              ev.error ||
+                (result &&
+                  typeof result === "object" &&
+                  "error" in (result as Record<string, unknown>) &&
+                  (result as Record<string, unknown>).error),
+            );
             patchAssistant((m) => {
-              const existing = [...(m.traces ?? [])];
+              const list = [...(m.traces ?? [])];
               let matchIdx = -1;
-              if (traceId) {
-                matchIdx = existing.findIndex((t) => t.id === traceId);
-              }
-              if (matchIdx === -1 && traceName) {
-                for (let i = existing.length - 1; i >= 0; i -= 1) {
-                  if (existing[i].name === traceName && existing[i].status === "running") {
-                    matchIdx = i;
-                    break;
-                  }
+              for (let i = list.length - 1; i >= 0; i -= 1) {
+                if (list[i].name === name && list[i].status === "running") {
+                  matchIdx = i;
+                  break;
                 }
               }
               if (matchIdx >= 0) {
-                existing[matchIdx] = {
-                  ...existing[matchIdx],
-                  result: isErr ? event.error ?? result : result,
+                list[matchIdx] = {
+                  ...list[matchIdx],
+                  result,
                   status: isErr ? "error" : "done",
                 };
               } else {
-                existing.push({
-                  id: traceId ?? makeId("tr"),
-                  name: traceName ?? "tool_result",
-                  result: isErr ? event.error ?? result : result,
+                list.push({
+                  id: makeId("t"),
+                  name,
+                  result,
                   status: isErr ? "error" : "done",
                 });
               }
-              return { ...m, traces: existing };
+              return { ...m, traces: list };
             });
-          } else if (event.type === "preview") {
-            const p = extractPreview(event);
+
+            const parsedPreview = parsePreviewFromToolResult(name, result);
+            if (parsedPreview) {
+              setPreview(parsedPreview);
+              patchAssistant((m) => ({ ...m, preview: parsedPreview }));
+            }
+            if (
+              name === "add_to_cart" ||
+              name === "update_cart_item" ||
+              name === "clear_cart" ||
+              name === "preview_order"
+            ) {
+              shouldRefreshCart = true;
+            }
+            if (name === "cancel_order" || name === "track_order") {
+              shouldRefreshOrders = true;
+            }
+            return;
+          }
+          if (type === "preview") {
+            const p = asPreview(ev.preview ?? ev);
             if (p) {
               setPreview(p);
               patchAssistant((m) => ({ ...m, preview: p }));
-              shouldRefreshCart = true;
             }
-          } else if (event.type === "order_placed") {
-            const placed = (event.order ?? event.data ?? event) as
-              | Order
-              | Record<string, unknown>;
+            shouldRefreshCart = true;
+            return;
+          }
+          if (type === "order_placed") {
+            const ord = (ev.order ?? ev) as Record<string, unknown>;
             setPreview(null);
-            patchAssistant((m) => ({ ...m, orderPlaced: placed }));
+            patchAssistant((m) => ({ ...m, orderPlaced: ord }));
             shouldRefreshCart = true;
             shouldRefreshOrders = true;
-          } else if (event.type === "error") {
-            const errText =
-              typeof event.message === "string"
-                ? event.message
-                : typeof event.error === "string"
-                  ? event.error
-                  : typeof event.detail === "string"
-                    ? event.detail
-                    : "Chat request failed.";
+            setActionNotice("Order placed successfully!");
+            return;
+          }
+          if (type === "error") {
+            const msg = String(ev.message ?? "Genie encountered an error.");
             patchAssistant((m) => ({
               ...m,
-              content: m.content ? `${m.content}\n\n${errText}` : errText,
+              content: m.content ? `${m.content}\n\n${msg}` : msg,
               isError: true,
             }));
+            return;
+          }
+          if (type === "done") {
+            if (typeof ev.message === "string" && ev.message.trim()) {
+              patchAssistant((m) => ({
+                ...m,
+                content: m.content.trim() ? m.content : String(ev.message),
+              }));
+            }
+            const rawToolCalls = ev.tool_calls;
+            if (Array.isArray(rawToolCalls) && rawToolCalls.length > 0) {
+              patchAssistant((m) => {
+                if (m.traces && m.traces.length > 0) return m;
+                const mapped: ToolTrace[] = rawToolCalls
+                  .filter((tc: unknown): tc is Record<string, unknown> =>
+                    Boolean(tc && typeof tc === "object"),
+                  )
+                  .map((tc: Record<string, unknown>, i: number) => ({
+                    id: makeId(`td-${i}`),
+                    name: String(tc.name ?? "tool"),
+                    args: tc.args ?? tc.arguments ?? tc.input,
+                    result: tc.result ?? tc.output,
+                    status: tc.error ? "error" : "done",
+                  }));
+                return { ...m, traces: mapped };
+              });
+            }
           }
         },
         controller.signal,
       );
     } catch (err) {
-      if ((err as { name?: string })?.name === "AbortError") {
+      if (err instanceof DOMException && err.name === "AbortError") {
         patchAssistant((m) => ({
           ...m,
-          content: m.content || "(Stopped)",
+          content: m.content || "(Stopped.)",
         }));
       } else {
-        const msg = err instanceof Error ? err.message : "Stream error.";
-        patchAssistant((m) => ({
-          ...m,
-          content: m.content ? `${m.content}\n\n${msg}` : msg,
-          isError: true,
-        }));
-        if (err instanceof ApiError && err.status === 401) {
-          handleSignOut();
-        }
+        const msg = err instanceof Error ? err.message : "Failed to reach Genie.";
+        patchAssistant((m) => ({ ...m, content: msg, isError: true }));
       }
     } finally {
-      abortRef.current = null;
       setStreaming(false);
+      abortRef.current = null;
       if (shouldRefreshCart) void refreshCart();
       if (shouldRefreshOrders) void refreshOrders();
     }
-  }
-
-  function handleStopStream() {
-    abortRef.current?.abort();
   }
 
   async function handleClearHistory() {
@@ -476,7 +475,7 @@ export default function App() {
     try {
       await clearChatHistory();
       setMessages([]);
-      setActionNotice("Chat history cleared.");
+      setActionNotice("Started a fresh conversation.");
     } catch (err) {
       setActionError(
         err instanceof Error ? err.message : "Failed to clear chat history.",
@@ -522,7 +521,7 @@ export default function App() {
     try {
       const p = await previewCart();
       setPreview(p);
-      setActionNotice("Order preview ready. Review and confirm below.");
+      setCartMobileOpen(true);
     } catch (err) {
       setActionError(
         err instanceof Error ? err.message : "Could not generate preview.",
@@ -544,9 +543,14 @@ export default function App() {
         confirm_high_value: confirmHighValue,
       });
       setPreview(null);
-      setActionNotice("Order placed successfully!");
-      await Promise.allSettled([refreshCart(), refreshOrders()]);
-      setSideTab("orders");
+      setActionNotice("Order placed!");
+      await Promise.allSettled([
+        refreshCart(),
+        refreshOrders(),
+        fetchChatHistory().then((rows) => setMessages(normalizeHistoryMessages(rows))),
+      ]);
+      setCartMobileOpen(false);
+      setActiveView("orders");
     } catch (err) {
       setActionError(
         err instanceof Error ? err.message : "Order confirmation failed.",
@@ -571,192 +575,181 @@ export default function App() {
     }
   }
 
+  const cartItemCount =
+    cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+
+  if (authBooting) {
+    return (
+      <div className="boot-screen">
+        <div className="spinner" aria-hidden="true" />
+        <p>Restoring your Twiggy Genie session…</p>
+      </div>
+    );
+  }
+
+  if (!token || !profile) {
+    return <AuthGate onAuthenticated={handleAuthenticated} />;
+  }
+
   return (
-    <div className="app-shell">
-      <header className="hdr-editorial">
-        <div className="hdr-left">
-          <h1 className="wordmark">
-            <span>twiggy</span>
-            <span className="wordmark-sub">genie</span>
-            <span className="wordmark-dot" aria-hidden="true" />
-          </h1>
-          {profile && (
-            <div className="context-line" aria-label="Active profile summary">
-              <span className="context-strong">{profile.city}</span>
-              <span className="context-sep" aria-hidden="true">·</span>
-              <span className="context-strong" style={{ textTransform: "capitalize" }}>
-                {profile.diet}
-              </span>
-              <span className="context-sep" aria-hidden="true">·</span>
-              {profile.allergens.length > 0 ? (
-                <span
-                  className="context-allergen"
-                  title={`Excluded: ${profile.allergens.join(", ")}`}
-                >
-                  Excludes {profile.allergens.join(", ")}
-                </span>
-              ) : (
-                <span>No allergen exclusions</span>
-              )}
-            </div>
+    <div className="app-layout">
+      {/* Mobile top bar */}
+      <header className="mobile-topbar">
+        <button
+          type="button"
+          className="btn-icon"
+          aria-label="Open navigation menu"
+          onClick={() => setSidebarMobileOpen(true)}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+          </svg>
+        </button>
+        <span className="mobile-wordmark">
+          twiggy<span className="wordmark-light">genie</span>
+          <span className="wordmark-dot" aria-hidden="true" />
+        </span>
+        <button
+          type="button"
+          className="mobile-cart-trigger"
+          aria-label="Open cart"
+          onClick={() => setCartMobileOpen(true)}
+        >
+          <span>Cart</span>
+          {cartItemCount > 0 && (
+            <span className="cart-count-pill tabular">{cartItemCount}</span>
           )}
-        </div>
-
-        <div className="hdr-right">
-          <div className="health-inline" role="status" aria-live="polite">
-            <span
-              className={`health-dot ${health === "error" ? "health-dot-error" : health === "checking" ? "health-dot-checking" : ""}`}
-              aria-hidden="true"
-            />
-            <span>{healthDetail}</span>
-          </div>
-
-          {profile && (
-            <>
-              <button
-                type="button"
-                className="link-btn"
-                onClick={() => setProfileModalOpen(true)}
-              >
-                Preferences
-              </button>
-              {userLabel === "Quick Demo" && confirmDemoSignOut ? (
-                <div className="inline-confirm" role="group" aria-label="Confirm leaving Quick Demo">
-                  <button
-                    type="button"
-                    className="btn btn-danger btn-sm"
-                    onClick={() => {
-                      setConfirmDemoSignOut(false);
-                      handleSignOut();
-                    }}
-                  >
-                    Leave demo
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => setConfirmDemoSignOut(false)}
-                  >
-                    Stay
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  className="link-btn link-muted"
-                  onClick={() => {
-                    if (userLabel === "Quick Demo") {
-                      setConfirmDemoSignOut(true);
-                    } else {
-                      handleSignOut();
-                    }
-                  }}
-                >
-                  Sign out
-                </button>
-              )}
-            </>
-          )}
-        </div>
+        </button>
       </header>
 
-      {authBooting ? (
-        <main className="boot-state">
-          <div className="spinner" aria-hidden="true" />
-          <p>Restoring your Twiggy Genie session…</p>
-        </main>
-      ) : !token || !profile ? (
-        <main className="auth-main">
-          <AuthGate onAuthenticated={handleAuthenticated} />
-        </main>
-      ) : (
-        <>
-          {health === "error" && (
-            <div className="alert alert-error workspace-offline-banner" role="alert">
-              API is unreachable right now. Chat and ordering actions may fail
-              until connection returns.
-            </div>
-          )}
-          <main className="workspace-grid">
+      {/* Left Sidebar */}
+      <Sidebar
+        activeView={activeView}
+        onSelectView={(v) => {
+          setActiveView(v);
+          if (v === "orders") void refreshOrders();
+        }}
+        onNewConversation={() => void handleClearHistory()}
+        hasMessages={messages.length > 0}
+        orderCount={orders.length}
+        profile={profile}
+        userLabel={userLabel}
+        health={health}
+        healthDetail={healthDetail}
+        onSignOut={handleSignOut}
+        mobileOpen={sidebarMobileOpen}
+        onCloseMobile={() => setSidebarMobileOpen(false)}
+      />
+
+      {/* Central Workspace */}
+      <main className="tg-main">
+        {health === "error" && (
+          <div className="alert alert-error main-offline-banner" role="alert">
+            API is unreachable right now. Actions may fail until connection returns.
+          </div>
+        )}
+
+        {activeView === "chat" && (
           <ChatPanel
             messages={messages}
             streaming={streaming}
-            onSend={(text) => void handleSendChat(text)}
-            onStop={handleStopStream}
+            city={profile.city}
+            diet={profile.diet}
+            onSend={(t) => void handleSendChat(t)}
+            onStop={() => abortRef.current?.abort()}
             onClearHistory={() => void handleClearHistory()}
-            onJumpToCart={() => {
-              setSideTab("cart");
-              scrollSidePanelOnMobile();
-            }}
+            onJumpToCart={() => setCartMobileOpen(true)}
             onJumpToOrders={() => {
-              setSideTab("orders");
+              setActiveView("orders");
               void refreshOrders();
-              scrollSidePanelOnMobile();
             }}
+            onCartChanged={() => void refreshCart()}
           />
+        )}
 
-          <div ref={sidePanelRef} className="side-panel-anchor">
-          <CartOrdersPanel
-            activeTab={sideTab}
-            onTabChange={(tab) => {
-              setSideTab(tab);
-              setActionNotice(null);
-              setActionError(null);
-              if (tab === "orders") void refreshOrders();
-              if (tab === "cart") void refreshCart();
-            }}
-            cart={cart}
-            preview={preview}
+        {activeView === "explore" && (
+          <ExploreView
+            city={profile.city}
+            diet={profile.diet}
+            allergens={profile.allergens}
+            onCartChanged={() => void refreshCart()}
+            onOpenCart={() => setCartMobileOpen(true)}
+          />
+        )}
+
+        {activeView === "orders" && (
+          <OrdersView
             orders={orders}
-            cartLoading={cartLoading}
-            ordersLoading={ordersLoading}
-            actionError={actionError}
-            actionNotice={actionNotice}
-            onDismissError={() => setActionError(null)}
-            onDismissNotice={() => setActionNotice(null)}
-            autoRefreshOrders={autoRefreshOrders}
+            loading={ordersLoading}
+            autoRefresh={autoRefreshOrders}
             onToggleAutoRefresh={() => setAutoRefreshOrders((v) => !v)}
-            onUpdateQty={(dishId, qty) => void handleUpdateQty(dishId, qty)}
-            onClearCart={() => void handleClearCart()}
-            onPreviewOrder={() => void handlePreviewOrder()}
-            onDismissPreview={() => setPreview(null)}
-            onConfirmOrder={(id, hv) => void handleConfirmOrder(id, hv)}
-            onRefreshOrders={() => void refreshOrders()}
+            onRefresh={() => void refreshOrders()}
             onCancelOrder={(id) => void handleCancelOrder(id)}
-            onCartChanged={() => {
+            onExplore={() => setActiveView("explore")}
+          />
+        )}
+
+        {activeView === "preferences" && (
+          <PreferencesView
+            profile={profile}
+            hasActivePreview={preview !== null}
+            onSaved={(updated) => {
+              const changed =
+                updated.city !== profile.city ||
+                updated.address !== profile.address ||
+                updated.diet !== profile.diet ||
+                updated.default_budget !== profile.default_budget ||
+                [...updated.allergens].sort().join(",") !==
+                  [...profile.allergens].sort().join(",");
+              setProfile(updated);
+              if (changed && preview) {
+                setPreview(null);
+                setActionNotice(
+                  "Preferences updated. Previous preview cleared — review a fresh preview.",
+                );
+              }
               void refreshCart();
             }}
           />
-          </div>
-        </main>
-        </>
-      )}
+        )}
+      </main>
 
-      {profileModalOpen && profile && (
-        <ProfileModal
-          profile={profile}
-          hasActivePreview={preview !== null}
-          onClose={() => setProfileModalOpen(false)}
-          onSaved={(updated) => {
-            const changed =
-              updated.city !== profile.city ||
-              updated.address !== profile.address ||
-              updated.diet !== profile.diet ||
-              updated.default_budget !== profile.default_budget ||
-              [...updated.allergens].sort().join(",") !==
-                [...profile.allergens].sort().join(",");
-            setProfile(updated);
-            if (changed && preview) {
-              setPreview(null);
-              setActionNotice(
-                "Profile updated. Your previous preview was cleared — generate a fresh preview before confirming.",
-              );
-            } else {
-              setActionNotice("Profile preferences updated.");
-            }
-            void refreshCart();
-          }}
-        />
+      {/* Right Contextual Live Cart Panel */}
+      <CartDrawer
+        cart={cart}
+        profile={profile}
+        preview={preview}
+        cartLoading={cartLoading}
+        actionError={actionError}
+        actionNotice={actionNotice}
+        onDismissError={() => setActionError(null)}
+        onDismissNotice={() => setActionNotice(null)}
+        onUpdateQty={(id, q) => void handleUpdateQty(id, q)}
+        onClearCart={() => void handleClearCart()}
+        onPreviewOrder={() => void handlePreviewOrder()}
+        onDismissPreview={() => setPreview(null)}
+        onConfirmOrder={(id, hv) => void handleConfirmOrder(id, hv)}
+        onExplore={() => setActiveView("explore")}
+        mobileOpen={cartMobileOpen}
+        onCloseMobile={() => setCartMobileOpen(false)}
+      />
+
+      {/* Mobile sticky cart summary bar */}
+      {(cartItemCount > 0 || preview) && !cartMobileOpen && (
+        <button
+          type="button"
+          className="mobile-cart-bar"
+          onClick={() => setCartMobileOpen(true)}
+        >
+          <span>
+            {preview
+              ? "Order preview ready"
+              : `${cartItemCount} ${cartItemCount === 1 ? "item" : "items"} in cart`}
+          </span>
+          <strong className="tabular">
+            {formatINR(preview ? preview.total : (cart?.total ?? 0))} →
+          </strong>
+        </button>
       )}
     </div>
   );
