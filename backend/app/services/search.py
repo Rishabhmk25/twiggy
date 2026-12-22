@@ -125,7 +125,7 @@ def is_dish_safe_for_user(
     for item in raw_allergens:
         if not isinstance(item, str):
             return False
-        val = item.strip().lower()
+        val = canonicalize_allergen(item)
         if val:
             dish_allergens.add(val)
 
@@ -210,7 +210,7 @@ def search_restaurants(
     target_city = (city or profile.city or "").strip()
     merged_allergens = _merge_excluded_allergens(profile.allergens, excluded_allergens)
     user_lat, user_lng = _resolve_user_coords(profile)
-    norm_query = _normalize_search_query(query)
+    query_terms = _normalize_search_query(query)
 
     stmt = db.query(Restaurant)
     if target_city:
@@ -242,13 +242,14 @@ def search_restaurants(
         if max_price is not None:
             safe_dishes = [d for d in safe_dishes if d.price <= max_price]
 
-        if norm_query:
+        if query_terms:
             rest_matches = (
-                norm_query in r.name.lower() or norm_query in r.cuisine.lower()
+                _query_matches(query_terms, r.name.lower())
+                or _query_matches(query_terms, r.cuisine.lower())
             )
             if not rest_matches:
                 safe_dishes = [
-                    d for d in safe_dishes if norm_query in sanitize_dish_name(d.name).lower()
+                    d for d in safe_dishes if _query_matches(query_terms, sanitize_dish_name(d.name).lower())
                 ]
 
         if not safe_dishes:
@@ -341,17 +342,26 @@ def get_menu(
     }
 
 
-def _normalize_search_query(query: str | None) -> str | None:
+def _normalize_search_query(query: str | None) -> tuple[str, ...]:
     if not isinstance(query, str):
-        return None
+        return ()
     q = _WHITESPACE_RE.sub(" ", query.strip().lower())
     if not q:
-        return None
+        return ()
+    terms = [q]
     if len(q) > 4 and q.endswith("ies"):
-        return q[:-3] + "y"
-    if len(q) > 3 and q.endswith("s") and not q.endswith("ss"):
-        return q[:-1]
-    return q
+        singular = q[:-3] + "y"
+        if singular != q:
+            terms.append(singular)
+    elif len(q) > 3 and q.endswith("s") and not q.endswith("ss"):
+        singular = q[:-1]
+        if singular != q:
+            terms.append(singular)
+    return tuple(terms)
+
+
+def _query_matches(terms: tuple[str, ...], text: str) -> bool:
+    return any(term in text for term in terms)
 
 
 def search_dishes(
@@ -375,7 +385,7 @@ def search_dishes(
     target_city = (city or profile.city or "").strip()
     merged_allergens = _merge_excluded_allergens(profile.allergens, excluded_allergens)
     user_lat, user_lng = _resolve_user_coords(profile)
-    norm_query = _normalize_search_query(query)
+    query_terms = _normalize_search_query(query)
 
     stmt = db.query(Dish, Restaurant).join(Restaurant, Dish.restaurant_id == Restaurant.id)
     if target_city:
@@ -400,10 +410,10 @@ def search_dishes(
 
         clean_name = sanitize_dish_name(dish.name)
         is_name_match = True
-        if norm_query:
-            if norm_query in clean_name.lower():
+        if query_terms:
+            if _query_matches(query_terms, clean_name.lower()):
                 is_name_match = True
-            elif norm_query in restaurant.cuisine.lower():
+            elif _query_matches(query_terms, restaurant.cuisine.lower()):
                 is_name_match = False
             else:
                 continue
@@ -437,7 +447,7 @@ def search_dishes(
 
     # Prefer dishes whose actual name matches the query so searching "biryani"
     # never returns desserts from a restaurant named "Biryani Express 31".
-    results = name_matches if (norm_query and name_matches) else (name_matches + other_matches)
+    results = name_matches if (query_terms and name_matches) else (name_matches + other_matches)
 
     results.sort(
         key=lambda item: (

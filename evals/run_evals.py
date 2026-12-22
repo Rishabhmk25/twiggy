@@ -762,12 +762,31 @@ def _run_trap_intents(factory: sessionmaker[Session], clock: str) -> list[Intent
     return results
 
 
+def _make_paced_llm_callable(min_interval: float):
+    """Build an LLM callable that paces every model request (including intra-intent rounds)."""
+    config = agent_service.get_llm_config()
+    assert config is not None
+    last_request_at: float | None = None
+
+    def _call(messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> dict[str, Any]:
+        nonlocal last_request_at
+        if last_request_at is not None:
+            wait = min_interval - (time.monotonic() - last_request_at)
+            if wait > 0:
+                time.sleep(wait)
+        last_request_at = time.monotonic()
+        return agent_service._call_openai_compatible(messages, tools, config)
+
+    return _call
+
+
 def _eval_intent_llm(
     factory: sessionmaker[Session],
     intent: dict[str, Any],
     clock: str,
     input_cost_per_1k: float,
     output_cost_per_1k: float,
+    llm_callable: agent_service.LLMCallable | None = None,
 ) -> IntentResult:
     """Run a single intent through Genie's live LLM agent loop and grade DB/tool state."""
     t0 = time.perf_counter()
@@ -787,7 +806,15 @@ def _eval_intent_llm(
         user, profile = _create_isolated_user(
             db, city=city, diet=diet, allergens=allergens, budget=budget
         )
-        events = list(agent_service.run_agent_turn(db, profile, text, now=clock))
+        events = list(
+            agent_service.run_agent_turn(
+                db,
+                profile,
+                text,
+                llm_callable=llm_callable,
+                now=clock,
+            )
+        )
         for ev in events:
             if ev.get("type") == "done":
                 reply_text = ev.get("message", "")
@@ -895,7 +922,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=30)
     parser.add_argument("--clock", default=DEFAULT_CLOCK)
     parser.add_argument("--output", default=DEFAULT_OUTPUT_PATH)
-    parser.add_argument("--min-interval", type=float, default=0.0, help="Minimum seconds to sleep between LLM intents (e.g. 5.0 for 40 RPM limits).")
+    parser.add_argument("--min-interval", type=float, default=0.0, help="Minimum seconds between LLM requests, including within an intent (e.g. 1.6-5.0 for 40 RPM limits).")
     parser.add_argument("--input-cost-per-1k", type=float, default=0.00015)
     parser.add_argument("--output-cost-per-1k", type=float, default=0.00060)
     args = parser.parse_args(argv)
@@ -911,6 +938,12 @@ def main(argv: list[str] | None = None) -> int:
     all_intents = json.loads(intents_path.read_text(encoding="utf-8"))
     selected_intents = all_intents[: max(0, args.limit)]
 
+    paced_llm = (
+        _make_paced_llm_callable(args.min_interval)
+        if args.mode == "llm" and args.min_interval > 0
+        else None
+    )
+
     engine, factory, tmpdir = _make_temp_session_factory(args.dataset_dir)
     try:
         results: list[IntentResult] = []
@@ -918,8 +951,6 @@ def main(argv: list[str] | None = None) -> int:
             if args.mode == "deterministic":
                 results.append(_eval_dataset_intent_deterministic(factory, intent, args.clock))
             else:
-                if idx > 0 and args.min_interval > 0:
-                    time.sleep(args.min_interval)
                 results.append(
                     _eval_intent_llm(
                         factory,
@@ -927,6 +958,7 @@ def main(argv: list[str] | None = None) -> int:
                         args.clock,
                         args.input_cost_per_1k,
                         args.output_cost_per_1k,
+                        llm_callable=paced_llm,
                     )
                 )
 

@@ -125,6 +125,7 @@ export default function App() {
   const [cartLoading, setCartLoading] = useState(false);
   const [preview, setPreview] = useState<OrderPreview | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [ordersFetched, setOrdersFetched] = useState(false);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState<string | null>(null);
   const [ordersLastUpdated, setOrdersLastUpdated] = useState<string | null>(null);
@@ -182,6 +183,7 @@ export default function App() {
     setCart(null);
     setPreview(null);
     setOrders([]);
+    setOrdersFetched(false);
     setActiveView("chat");
     setSidebarMobileOpen(false);
     setCartMobileOpen(false);
@@ -213,6 +215,7 @@ export default function App() {
     try {
       const list = await fetchOrders();
       setOrders(list);
+      setOrdersFetched(true);
       setOrdersLastUpdated(
         new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       );
@@ -269,14 +272,19 @@ export default function App() {
     const hasActiveOrder = orders.some(
       (o) => !["DELIVERED", "CANCELLED"].includes(String(o.status).toUpperCase()),
     );
-    if (!token || !autoRefreshOrders || activeView !== "orders" || !hasActiveOrder) {
+    if (
+      !token ||
+      !autoRefreshOrders ||
+      activeView !== "orders" ||
+      (ordersFetched && !hasActiveOrder)
+    ) {
       return;
     }
     const id = window.setInterval(() => {
       void refreshOrders();
     }, 10000);
     return () => window.clearInterval(id);
-  }, [token, autoRefreshOrders, activeView, orders, refreshOrders]);
+  }, [token, autoRefreshOrders, activeView, orders, ordersFetched, refreshOrders]);
 
   function handleAuthenticated(payload: {
     token: string;
@@ -719,10 +727,18 @@ export default function App() {
                     el.classList.remove("preview-pulse");
                     void el.offsetWidth;
                     el.classList.add("preview-pulse");
-                    const confirmBtn = el.querySelector<HTMLButtonElement>(
-                      ".preview-sheet-actions .btn-primary, .preview-sheet-actions .btn-danger",
+                    const uncheckedHighValue = el.querySelector<HTMLInputElement>(
+                      '.high-value-check input[type="checkbox"]:not(:checked)',
                     );
-                    confirmBtn?.focus({ preventScroll: true });
+                    const confirmBtn = el.querySelector<HTMLButtonElement>(
+                      ".preview-sheet-actions .btn-primary:not(:disabled), .preview-sheet-actions .btn-danger:not(:disabled)",
+                    );
+                    const fallback = el.querySelector<HTMLElement>(
+                      'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+                    );
+                    (uncheckedHighValue ?? confirmBtn ?? fallback)?.focus({
+                      preventScroll: true,
+                    });
                   }
                 }, 60);
               }

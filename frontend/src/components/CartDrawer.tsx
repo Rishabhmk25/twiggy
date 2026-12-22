@@ -85,6 +85,11 @@ export default function CartDrawer({
     return () => window.clearInterval(id);
   }, [preview?.confirmation_id, preview?.expires_at]);
 
+  const onCloseMobileRef = useRef(onCloseMobile);
+  useEffect(() => {
+    onCloseMobileRef.current = onCloseMobile;
+  }, [onCloseMobile]);
+
   useEffect(() => {
     if (!mobileOpen) return;
     const prev = document.activeElement as HTMLElement | null;
@@ -92,7 +97,7 @@ export default function CartDrawer({
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.preventDefault();
-        onCloseMobile();
+        onCloseMobileRef.current();
       }
     }
     document.addEventListener("keydown", onKey);
@@ -100,7 +105,7 @@ export default function CartDrawer({
       document.removeEventListener("keydown", onKey);
       prev?.focus();
     };
-  }, [mobileOpen, onCloseMobile]);
+  }, [mobileOpen]);
 
   const itemCount =
     cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;

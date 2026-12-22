@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   addCartItem,
   fetchDishes,
@@ -92,7 +92,14 @@ export default function ExploreView({
     setMaxEta("");
     setMaxSpice("");
     setOpenOnly(false);
-    void loadResults("");
+    void loadResults({
+      query: "",
+      cuisine: "All",
+      maxPrice: "",
+      maxEta: "",
+      maxSpice: "",
+      openOnly: false,
+    });
   }
 
   const [restaurants, setRestaurants] = useState<RestaurantSummary[]>([]);
@@ -100,18 +107,34 @@ export default function ExploreView({
   const [selectedMenu, setSelectedMenu] = useState<MenuResponse | null>(null);
   const [menuLoading, setMenuLoading] = useState(false);
   const [addingDishId, setAddingDishId] = useState<string | null>(null);
+  const requestSeqRef = useRef(0);
 
   useEffect(() => {
     void loadResults();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, openOnly, selectedCuisine, city, diet]);
 
-  async function loadResults(overrideQuery?: string) {
-    const q = (overrideQuery ?? query).trim() || undefined;
-    const c = selectedCuisine === "All" ? undefined : selectedCuisine;
-    const priceVal = maxPrice.trim() ? Number(maxPrice) : undefined;
-    const etaVal = maxEta.trim() ? Number(maxEta) : undefined;
-    const spiceVal = maxSpice.trim() ? Number(maxSpice) : undefined;
+  async function loadResults(overrides?: {
+    query?: string;
+    cuisine?: string;
+    maxPrice?: string;
+    maxEta?: string;
+    maxSpice?: string;
+    openOnly?: boolean;
+  }) {
+    const reqId = ++requestSeqRef.current;
+    const rawQuery = overrides?.query !== undefined ? overrides.query : query;
+    const rawCuisine = overrides?.cuisine !== undefined ? overrides.cuisine : selectedCuisine;
+    const rawMaxPrice = overrides?.maxPrice !== undefined ? overrides.maxPrice : maxPrice;
+    const rawMaxEta = overrides?.maxEta !== undefined ? overrides.maxEta : maxEta;
+    const rawMaxSpice = overrides?.maxSpice !== undefined ? overrides.maxSpice : maxSpice;
+    const effectiveOpenOnly = overrides?.openOnly !== undefined ? overrides.openOnly : openOnly;
+
+    const q = rawQuery.trim() || undefined;
+    const c = rawCuisine === "All" ? undefined : rawCuisine;
+    const priceVal = rawMaxPrice.trim() ? Number(rawMaxPrice) : undefined;
+    const etaVal = rawMaxEta.trim() ? Number(rawMaxEta) : undefined;
+    const spiceVal = rawMaxSpice.trim() ? Number(rawMaxSpice) : undefined;
 
     setLoading(true);
     setError(null);
@@ -123,8 +146,9 @@ export default function ExploreView({
           cuisine: c,
           max_price: priceVal && priceVal > 0 ? priceVal : undefined,
           max_eta: etaVal && etaVal > 0 ? etaVal : undefined,
-          open_now_only: openOnly,
+          open_now_only: effectiveOpenOnly,
         });
+        if (reqId !== requestSeqRef.current) return;
         setRestaurants(res.restaurants);
       } else {
         const res = await fetchDishes({
@@ -136,14 +160,18 @@ export default function ExploreView({
             spiceVal !== undefined && Number.isFinite(spiceVal) && spiceVal >= 0
               ? spiceVal
               : undefined,
-          open_now_only: openOnly,
+          open_now_only: effectiveOpenOnly,
         });
+        if (reqId !== requestSeqRef.current) return;
         setDishes(res.dishes);
       }
     } catch (err) {
+      if (reqId !== requestSeqRef.current) return;
       setError(err instanceof Error ? err.message : "Could not load results.");
     } finally {
-      setLoading(false);
+      if (reqId === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }
 
@@ -491,7 +519,7 @@ export default function ExploreView({
                   className="btn btn-secondary btn-sm"
                   onClick={() => {
                     setQuery("");
-                    void loadResults("");
+                    void loadResults({ query: "" });
                   }}
                 >
                   Clear search
@@ -567,7 +595,7 @@ export default function ExploreView({
                 className="btn btn-secondary btn-sm"
                 onClick={() => {
                   setQuery("");
-                  void loadResults("");
+                  void loadResults({ query: "" });
                 }}
               >
                 Clear search

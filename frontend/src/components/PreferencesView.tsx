@@ -37,7 +37,8 @@ export default function PreferencesView({
     (address.trim() || null) !== (profile.address || null) ||
     (budget.trim() === "" ? null : Math.round(Number(budget.trim()))) !==
       (profile.default_budget ?? null) ||
-    [...allergens].sort().join(",") !== [...profile.allergens].sort().join(",");
+    JSON.stringify([...allergens].sort()) !==
+      JSON.stringify([...profile.allergens].sort());
 
   const mcpUrl =
     typeof window !== "undefined"

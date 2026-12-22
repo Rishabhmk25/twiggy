@@ -89,7 +89,7 @@ AGENT_TOOLS: list[dict[str, Any]] = [
                 "type": "object",
                 "properties": {
                     "city": {"type": "string", "description": "City name (defaults to user profile city)."},
-                    "query": {"type": "string", "description": "Dish, restaurant, or cuisine keyword (do NOT pass adjectives like 'spicy' or 'veg')."},
+                    "query": {"type": "string", "description": "Dish-name or cuisine keyword (do NOT pass adjectives like 'spicy' or 'veg'; for a specific restaurant, use search_restaurants and get_menu)."},
                     "cuisine": {"type": "string", "description": "Cuisine filter."},
                     "max_price": {"type": "integer", "description": "Maximum dish price in INR."},
                     "min_rating": {"type": "number", "description": "Minimum dish rating."},

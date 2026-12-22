@@ -525,6 +525,12 @@ export default function ChatPanel({
     }
   }
 
+  useEffect(() => {
+    if (!toast || toast.isError) return;
+    const id = window.setTimeout(() => setToast(null), 3500);
+    return () => window.clearTimeout(id);
+  }, [toast]);
+
   async function handleQuickAdd(dish: RecommendedDish) {
     setAddingId(dish.id);
     setToast(null);
@@ -532,7 +538,6 @@ export default function ChatPanel({
       await addCartItem({ dish_id: dish.id, quantity: 1 });
       setToast({ text: `Added ${dish.name} to cart.`, isError: false });
       onCartChanged();
-      window.setTimeout(() => setToast(null), 3500);
     } catch (err) {
       setToast({
         text: err instanceof Error ? err.message : "Could not add dish.",
