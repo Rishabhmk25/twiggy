@@ -17,6 +17,7 @@ from backend.app.services import agent as agent_service
 from backend.app.services import commerce
 from backend.app.services.auth import get_profile
 from backend.app.services.commerce import CommerceError
+from backend.app.services.rate_limit import chat_user_limiter
 
 router = APIRouter(tags=["chat"])
 
@@ -92,6 +93,7 @@ def post_chat(
     db: Session = Depends(get_db),
 ) -> StreamingResponse:
     profile = _require_profile(db, current_user)
+    chat_user_limiter.enforce(f"chat:{current_user.id}")
 
     def event_stream() -> Iterator[str]:
         for event in agent_service.run_agent_turn(db, profile, payload.message):

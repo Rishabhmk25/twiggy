@@ -762,20 +762,21 @@ def _run_trap_intents(factory: sessionmaker[Session], clock: str) -> list[Intent
     return results
 
 
-def _make_paced_llm_callable(min_interval: float):
-    """Build an LLM callable that paces every model request (including intra-intent rounds)."""
+def _make_paced_llm_callable(min_interval: float, *, max_rpm: int = 30):
+    """Build an LLM callable backed by LLMScheduler (including intra-intent rounds)."""
+    from backend.app.services.llm_scheduler import LLMScheduler
+
     config = agent_service.get_llm_config()
     assert config is not None
-    last_request_at: float | None = None
+    effective_interval = max(2.0, min_interval) if min_interval > 0 else 2.0
+    scheduler = LLMScheduler(
+        max_rpm=max_rpm,
+        min_interval_seconds=effective_interval,
+        max_consecutive_429=3,
+    )
 
     def _call(messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> dict[str, Any]:
-        nonlocal last_request_at
-        if last_request_at is not None:
-            wait = min_interval - (time.monotonic() - last_request_at)
-            if wait > 0:
-                time.sleep(wait)
-        last_request_at = time.monotonic()
-        return agent_service._call_openai_compatible(messages, tools, config)
+        return agent_service._call_openai_compatible(messages, tools, config, scheduler=scheduler)
 
     return _call
 

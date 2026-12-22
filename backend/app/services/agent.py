@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterator
 
@@ -16,6 +17,10 @@ from backend.app.models import ChatMessage, Preview, Profile
 from backend.app.services import commerce, search
 from backend.app.services.commerce import CommerceError
 from backend.app.services.hours import get_now
+from backend.app.services.llm_scheduler import (
+    LLMSchedulerError,
+    default_llm_scheduler,
+)
 
 MAX_TOOL_CALLS_PER_TURN = 8
 MAX_HISTORY_MESSAGES = 20
@@ -586,6 +591,9 @@ def _call_openai_compatible(
     messages: list[dict[str, Any]],
     tools: list[dict[str, Any]],
     config: dict[str, str],
+    *,
+    deadline: float | None = None,
+    scheduler: Any | None = None,
 ) -> dict[str, Any]:
     url = f"{config['base_url']}/chat/completions"
     payload: dict[str, Any] = {
@@ -600,9 +608,12 @@ def _call_openai_compatible(
         "Authorization": f"Bearer {config['api_key']}",
         "Content-Type": "application/json",
     }
+    active_scheduler = scheduler if scheduler is not None else default_llm_scheduler
     with httpx.Client(timeout=45.0) as client:
-        resp = client.post(url, json=payload, headers=headers)
-        resp.raise_for_status()
+        resp = active_scheduler.execute(
+            lambda: client.post(url, json=payload, headers=headers),
+            deadline=deadline,
+        )
         return resp.json()
 
 
@@ -768,19 +779,38 @@ def run_agent_turn(
     recorded_tool_calls: list[dict[str, Any]] = []
     total_tool_calls = 0
     final_text = ""
+    turn_deadline = time.monotonic() + float(settings.llm_max_turn_seconds)
 
     for _round in range(MAX_LLM_ROUNDS):
+        if time.monotonic() >= turn_deadline:
+            err_msg = "The assistant reached its time limit for this turn. Please try a simpler request."
+            _save_chat_message(db, user_id, "assistant", err_msg, tool_calls=recorded_tool_calls or None)
+            yield {"type": "error", "message": err_msg}
+            yield {"type": "done", "message": err_msg, "tool_calls": recorded_tool_calls}
+            return
+
         tools_for_round = AGENT_TOOLS if total_tool_calls < MAX_TOOL_CALLS_PER_TURN else []
         try:
             if llm_callable is not None:
                 raw_resp = llm_callable(messages, tools_for_round)
             else:
                 assert config is not None
-                raw_resp = _call_openai_compatible(messages, tools_for_round, config)
-        except Exception as exc:
-            err_msg = f"Sorry, I hit an error contacting the assistant model: {exc}"
+                raw_resp = _call_openai_compatible(
+                    messages,
+                    tools_for_round,
+                    config,
+                    deadline=turn_deadline,
+                )
+        except LLMSchedulerError as exc:
+            err_msg = exc.message
             _save_chat_message(db, user_id, "assistant", err_msg, tool_calls=recorded_tool_calls or None)
-            yield {"type": "error", "message": str(exc)}
+            yield {"type": "error", "message": err_msg}
+            yield {"type": "done", "message": err_msg, "tool_calls": recorded_tool_calls}
+            return
+        except Exception:
+            err_msg = "Sorry, I couldn't reach the assistant model right now. Please try again shortly."
+            _save_chat_message(db, user_id, "assistant", err_msg, tool_calls=recorded_tool_calls or None)
+            yield {"type": "error", "message": err_msg}
             yield {"type": "done", "message": err_msg, "tool_calls": recorded_tool_calls}
             return
 

@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     dataset_dir: str = "./twiggy_genie_v1"
     eval_token_rate_limit: int = 120
     eval_token_window_seconds: int = 60
+    chat_rate_limit_per_minute: int = 6
+    llm_max_turn_seconds: float = 90.0
     trust_proxy_headers: bool = False
     trusted_proxy_cidrs: str = ""
     delivery_speed_kmph: float = 25.0

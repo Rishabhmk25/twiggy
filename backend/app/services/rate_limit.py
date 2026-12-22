@@ -71,6 +71,11 @@ eval_token_limiter = SlidingWindowRateLimiter(
     window_seconds=settings.eval_token_window_seconds,
 )
 
+chat_user_limiter = SlidingWindowRateLimiter(
+    limit=settings.chat_rate_limit_per_minute,
+    window_seconds=60,
+)
+
 
 def _parse_trusted_networks(raw_cidrs: str) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
     nets: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
