@@ -51,6 +51,39 @@ class _MCPTrailingSlashRewriteMiddleware:
 app.add_middleware(_MCPTrailingSlashRewriteMiddleware)
 
 
+class _SecurityHeadersMiddleware:
+    """Attach baseline HTTP security headers (nosniff, clickjacking, referrer)."""
+
+    def __init__(self, asgi_app):
+        self._app = asgi_app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            await self._app(scope, receive, send)
+            return
+
+        async def _send_with_headers(message):
+            if message.get("type") == "http.response.start":
+                headers = list(message.get("headers", []))
+                existing = {k.lower() for k, _ in headers}
+                extras = [
+                    (b"x-content-type-options", b"nosniff"),
+                    (b"x-frame-options", b"DENY"),
+                    (b"content-security-policy", b"frame-ancestors 'none'"),
+                    (b"referrer-policy", b"strict-origin-when-cross-origin"),
+                ]
+                for key, val in extras:
+                    if key not in existing:
+                        headers.append((key, val))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self._app(scope, receive, _send_with_headers)
+
+
+app.add_middleware(_SecurityHeadersMiddleware)
+
+
 @app.exception_handler(Exception)
 async def _unhandled_exception_handler(_request: Request, exc: Exception) -> JSONResponse:
     correlation_id = str(uuid.uuid4())
