@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   canCancelStatus,
   formatINR,
@@ -38,6 +38,20 @@ function formatTime(iso: string | null | undefined): string {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+function formatCountdown(remainingSeconds: number): string {
+  const clamped = Math.max(0, Math.floor(remainingSeconds));
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
+}
+
+function computeRemainingSeconds(expiresAt?: string | null): number | null {
+  if (!expiresAt) return null;
+  const targetMs = new Date(expiresAt).getTime();
+  if (Number.isNaN(targetMs)) return null;
+  return Math.floor((targetMs - Date.now()) / 1000);
+}
+
 export default function CartOrdersPanel({
   activeTab,
   onTabChange,
@@ -59,8 +73,22 @@ export default function CartOrdersPanel({
   onCancelOrder,
   onCartChanged,
 }: CartOrdersPanelProps) {
-  const [highValueStepArmed, setHighValueStepArmed] = useState(false);
-  const [armedForId, setArmedForId] = useState<string | null>(null);
+  const [highValueChecked, setHighValueChecked] = useState(false);
+  const [checkedForId, setCheckedForId] = useState<string | null>(null);
+  const [confirmClearCart, setConfirmClearCart] = useState(false);
+  const [confirmCancelOrderId, setConfirmCancelOrderId] = useState<string | null>(null);
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(() =>
+    computeRemainingSeconds(preview?.expires_at),
+  );
+
+  useEffect(() => {
+    setRemainingSeconds(computeRemainingSeconds(preview?.expires_at));
+    if (!preview?.expires_at) return;
+    const id = window.setInterval(() => {
+      setRemainingSeconds(computeRemainingSeconds(preview.expires_at));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [preview?.confirmation_id, preview?.expires_at]);
 
   const itemCount =
     cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
@@ -68,20 +96,19 @@ export default function CartOrdersPanel({
   const isHighValue = Boolean(
     preview && (preview.is_high_value || preview.requires_high_value_confirm),
   );
+  const isExpired = remainingSeconds !== null && remainingSeconds <= 0;
+  const isExpiringSoon =
+    remainingSeconds !== null && remainingSeconds > 0 && remainingSeconds <= 120;
 
-  // Reset second-confirm step if preview ID changes
-  const effectiveArmed =
-    Boolean(preview) && highValueStepArmed && armedForId === preview?.confirmation_id;
+  // Reset high-value acknowledgement if preview ID changes
+  const effectiveChecked =
+    Boolean(preview) && highValueChecked && checkedForId === preview?.confirmation_id;
 
   function handleConfirmClick() {
-    if (!preview) return;
-    if (isHighValue && !effectiveArmed) {
-      setHighValueStepArmed(true);
-      setArmedForId(preview.confirmation_id);
-      return;
-    }
-    setHighValueStepArmed(false);
-    setArmedForId(null);
+    if (!preview || isExpired) return;
+    if (isHighValue && !effectiveChecked) return;
+    setHighValueChecked(false);
+    setCheckedForId(null);
     onConfirmOrder(preview.confirmation_id, isHighValue);
   }
 
@@ -147,8 +174,8 @@ export default function CartOrdersPanel({
                     type="button"
                     className="btn-icon"
                     onClick={() => {
-                      setHighValueStepArmed(false);
-                      setArmedForId(null);
+                      setHighValueChecked(false);
+                      setCheckedForId(null);
                       onDismissPreview();
                     }}
                     aria-label="Dismiss preview"
@@ -189,8 +216,23 @@ export default function CartOrdersPanel({
                   )}
                   {preview.expires_at && (
                     <div className="preview-meta-row">
-                      <span>Expires at</span>
-                      <span>{formatTime(preview.expires_at)}</span>
+                      <span>{isExpired ? "Preview status" : "Expires in"}</span>
+                      <span
+                        className={
+                          isExpired
+                            ? "expiry-expired"
+                            : isExpiringSoon
+                              ? "expiry-soon"
+                              : ""
+                        }
+                        aria-live="off"
+                      >
+                        {isExpired
+                          ? `Expired (was ${formatTime(preview.expires_at)})`
+                          : remainingSeconds !== null
+                            ? `${formatCountdown(remainingSeconds)} (${formatTime(preview.expires_at)})`
+                            : formatTime(preview.expires_at)}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -205,46 +247,63 @@ export default function CartOrdersPanel({
                   </div>
                 )}
 
-                {isHighValue && (
+                {isHighValue && !isExpired && (
                   <div className="high-value-banner" role="alert">
                     <strong>Second Confirm Required (&gt; ₹2,000)</strong>
                     <p>
-                      This order exceeds ₹2,000. Review items and total carefully
-                      before giving final confirmation.
+                      This order exceeds ₹2,000. Tick the box below after
+                      reviewing items, address, and total to unlock confirmation.
                     </p>
+                    <label className="high-value-check">
+                      <input
+                        type="checkbox"
+                        checked={effectiveChecked}
+                        onChange={(e) => {
+                          setHighValueChecked(e.target.checked);
+                          setCheckedForId(
+                            e.target.checked ? preview.confirmation_id : null,
+                          );
+                        }}
+                      />
+                      <span>
+                        I reviewed all items and confirm placing this{" "}
+                        {formatINR(preview.total)} order.
+                      </span>
+                    </label>
                   </div>
                 )}
 
                 <div className="preview-actions">
-                  {effectiveArmed ? (
-                    <>
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={() => {
-                          setHighValueStepArmed(false);
-                          setArmedForId(null);
-                        }}
-                      >
-                        Go Back
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-danger"
-                        onClick={handleConfirmClick}
-                      >
-                        Final Confirm ({formatINR(preview.total)})
-                      </button>
-                    </>
+                  {isExpired ? (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-block"
+                      onClick={() => {
+                        setHighValueChecked(false);
+                        setCheckedForId(null);
+                        onPreviewOrder();
+                      }}
+                      disabled={cartLoading}
+                    >
+                      {cartLoading ? "Refreshing…" : "Refresh Preview"}
+                    </button>
+                  ) : isHighValue ? (
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-block"
+                      onClick={handleConfirmClick}
+                      disabled={!effectiveChecked || cartLoading}
+                    >
+                      {`Final Confirm · ${formatINR(preview.total)}`}
+                    </button>
                   ) : (
                     <button
                       type="button"
                       className="btn btn-primary btn-block"
                       onClick={handleConfirmClick}
+                      disabled={cartLoading}
                     >
-                      {isHighValue
-                        ? "Continue to High-Value Confirm →"
-                        : `Confirm Order · ${formatINR(preview.total)}`}
+                      {`Confirm Order · ${formatINR(preview.total)}`}
                     </button>
                   )}
                 </div>
@@ -279,14 +338,37 @@ export default function CartOrdersPanel({
                     <span className="muted-xs">Restaurant</span>
                     <h3>{cart.restaurant_name ?? "Selected restaurant"}</h3>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={onClearCart}
-                    disabled={cartLoading}
-                  >
-                    Clear cart
-                  </button>
+                  {confirmClearCart ? (
+                    <div className="inline-confirm" role="group" aria-label="Confirm clearing cart">
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        disabled={cartLoading}
+                        onClick={() => {
+                          setConfirmClearCart(false);
+                          onClearCart();
+                        }}
+                      >
+                        Yes, clear
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setConfirmClearCart(false)}
+                      >
+                        Keep
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => setConfirmClearCart(true)}
+                      disabled={cartLoading}
+                    >
+                      Clear cart
+                    </button>
+                  )}
                 </div>
 
                 {(cart.max_budget != null || cart.extra_allergens.length > 0) && (
@@ -470,19 +552,41 @@ export default function CartOrdersPanel({
                               </span>
                             )}
                         </div>
-                        <button
-                          type="button"
-                          className="btn btn-outline-danger btn-sm"
-                          disabled={!cancellable}
-                          title={
-                            cancellable
-                              ? "Cancel this order"
-                              : "Cannot cancel once preparing"
-                          }
-                          onClick={() => onCancelOrder(id)}
-                        >
-                          Cancel Order
-                        </button>
+                        {confirmCancelOrderId === id && cancellable ? (
+                          <div className="inline-confirm" role="group" aria-label={`Confirm cancelling order ${id.slice(0, 8)}`}>
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm"
+                              onClick={() => {
+                                setConfirmCancelOrderId(null);
+                                onCancelOrder(id);
+                              }}
+                            >
+                              Yes, cancel
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => setConfirmCancelOrderId(null)}
+                            >
+                              Keep
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-outline-danger btn-sm"
+                            disabled={!cancellable}
+                            title={
+                              cancellable
+                                ? "Cancel this order"
+                                : "Cannot cancel once preparing"
+                            }
+                            onClick={() => setConfirmCancelOrderId(id)}
+                          >
+                            Cancel Order
+                          </button>
+                        )}
                       </div>
                     </article>
                   );
@@ -493,7 +597,10 @@ export default function CartOrdersPanel({
         )}
 
         {activeTab === "browse" && (
-          <BrowseTab onCartChanged={onCartChanged} />
+          <BrowseTab
+            onCartChanged={onCartChanged}
+            onViewCart={() => onTabChange("cart")}
+          />
         )}
       </div>
     </aside>

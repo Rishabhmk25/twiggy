@@ -102,6 +102,13 @@ export default function App() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const sidePanelRef = useRef<HTMLDivElement | null>(null);
+
+  function scrollSidePanelOnMobile() {
+    if (typeof window !== "undefined" && window.innerWidth <= 960) {
+      sidePanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
 
   const [sideTab, setSideTab] = useState<SideTab>("cart");
   const [cart, setCart] = useState<Cart | null>(null);
@@ -643,13 +650,18 @@ export default function App() {
             onSend={(text) => void handleSendChat(text)}
             onStop={handleStopStream}
             onClearHistory={() => void handleClearHistory()}
-            onJumpToCart={() => setSideTab("cart")}
+            onJumpToCart={() => {
+              setSideTab("cart");
+              scrollSidePanelOnMobile();
+            }}
             onJumpToOrders={() => {
               setSideTab("orders");
               void refreshOrders();
+              scrollSidePanelOnMobile();
             }}
           />
 
+          <div ref={sidePanelRef} className="side-panel-anchor">
           <CartOrdersPanel
             activeTab={sideTab}
             onTabChange={(tab) => {
@@ -675,20 +687,34 @@ export default function App() {
             onCancelOrder={(id) => void handleCancelOrder(id)}
             onCartChanged={() => {
               void refreshCart();
-              setActionNotice("Item added to cart.");
-              setSideTab("cart");
             }}
           />
+          </div>
         </main>
       )}
 
       {profileModalOpen && profile && (
         <ProfileModal
           profile={profile}
+          hasActivePreview={preview !== null}
           onClose={() => setProfileModalOpen(false)}
           onSaved={(updated) => {
+            const changed =
+              updated.city !== profile.city ||
+              updated.address !== profile.address ||
+              updated.diet !== profile.diet ||
+              updated.default_budget !== profile.default_budget ||
+              [...updated.allergens].sort().join(",") !==
+                [...profile.allergens].sort().join(",");
             setProfile(updated);
-            setActionNotice("Profile preferences updated.");
+            if (changed && preview) {
+              setPreview(null);
+              setActionNotice(
+                "Profile updated. Your previous preview was cleared — generate a fresh preview before confirming.",
+              );
+            } else {
+              setActionNotice("Profile preferences updated.");
+            }
             void refreshCart();
           }}
         />

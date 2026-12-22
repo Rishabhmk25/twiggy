@@ -1,19 +1,23 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { updateProfile } from "../api";
 import { DIET_OPTIONS, SUPPORTED_CITIES, type Profile } from "../types";
 import AllergenSelector from "./AllergenSelector";
 
 interface ProfileModalProps {
   profile: Profile;
+  hasActivePreview?: boolean;
   onClose: () => void;
   onSaved: (updated: Profile) => void;
 }
 
 export default function ProfileModal({
   profile,
+  hasActivePreview = false,
   onClose,
   onSaved,
 }: ProfileModalProps) {
+  const modalRef = useRef<HTMLDivElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   const [city, setCity] = useState(profile.city);
   const [diet, setDiet] = useState(profile.diet);
   const [allergens, setAllergens] = useState<string[]>(profile.allergens);
@@ -23,6 +27,45 @@ export default function ProfileModal({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    const container = modalRef.current;
+    const firstFocusable = container?.querySelector<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+    firstFocusable?.focus();
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key !== "Tab" || !modalRef.current) return;
+      const focusables = Array.from(
+        modalRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      previousFocusRef.current?.focus();
+    };
+  }, [onClose]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -64,7 +107,7 @@ export default function ProfileModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-card">
+      <div className="modal-card" ref={modalRef}>
         <div className="modal-header">
           <div>
             <h2 id="profile-modal-title">Edit Preferences</h2>
@@ -81,6 +124,13 @@ export default function ProfileModal({
             ✕
           </button>
         </div>
+
+        {hasActivePreview && (
+          <div className="alert alert-info" role="note">
+            Saving preference changes clears your active order preview so you can
+            review a freshly validated total.
+          </div>
+        )}
 
         {error && (
           <div className="alert alert-error" role="alert">

@@ -16,9 +16,34 @@ type BrowseMode = "restaurants" | "dishes";
 
 interface BrowseTabProps {
   onCartChanged: () => void;
+  onViewCart?: () => void;
 }
 
-export default function BrowseTab({ onCartChanged }: BrowseTabProps) {
+function getDietMarkMeta(vegType: string): { label: string; className: string } {
+  if (vegType === "egg") {
+    return { label: "Contains egg", className: "diet-mark-egg" };
+  }
+  if (vegType === "nonveg" || vegType === "non_veg") {
+    return { label: "Non-vegetarian", className: "diet-mark-nonveg" };
+  }
+  return { label: "Vegetarian", className: "diet-mark-veg" };
+}
+
+function DietMark({ vegType }: { vegType: string }) {
+  const meta = getDietMarkMeta(vegType);
+  return (
+    <span
+      className={`diet-mark ${meta.className}`}
+      role="img"
+      aria-label={meta.label}
+      title={meta.label}
+    >
+      <span className="diet-mark-dot" aria-hidden="true" />
+    </span>
+  );
+}
+
+export default function BrowseTab({ onCartChanged, onViewCart }: BrowseTabProps) {
   const [mode, setMode] = useState<BrowseMode>("restaurants");
   const [query, setQuery] = useState("");
   const [openOnly, setOpenOnly] = useState(true);
@@ -111,6 +136,9 @@ export default function BrowseTab({ onCartChanged }: BrowseTabProps) {
               {selectedMenu.restaurant.eta_minutes != null
                 ? ` · ${selectedMenu.restaurant.eta_minutes} min`
                 : ""}
+              {selectedMenu.restaurant.open_hours
+                ? ` · Hours ${selectedMenu.restaurant.open_hours}`
+                : ""}
             </p>
           </div>
           <span
@@ -129,7 +157,20 @@ export default function BrowseTab({ onCartChanged }: BrowseTabProps) {
         )}
 
         {error && <div className="alert alert-error">{error}</div>}
-        {notice && <div className="alert alert-success">{notice}</div>}
+        {notice && (
+          <div className="alert alert-success alert-with-action" role="status">
+            <span>{notice}</span>
+            {onViewCart && (
+              <button
+                type="button"
+                className="btn-link-inline"
+                onClick={onViewCart}
+              >
+                View Cart →
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="browse-list">
           {selectedMenu.dishes.length === 0 ? (
@@ -141,7 +182,7 @@ export default function BrowseTab({ onCartChanged }: BrowseTabProps) {
               <div key={d.id} className="browse-item">
                 <div className="browse-item-info">
                   <div className="browse-item-title">
-                    <span className={`diet-dot diet-dot-${d.veg_type}`} />
+                    <DietMark vegType={d.veg_type} />
                     <strong>{d.name}</strong>
                     {d.jain_friendly && (
                       <span className="mini-tag mini-jain">Jain</span>
@@ -158,10 +199,16 @@ export default function BrowseTab({ onCartChanged }: BrowseTabProps) {
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
-                  disabled={addingDishId === d.id}
+                  disabled={
+                    addingDishId === d.id || !selectedMenu.restaurant.is_open_now
+                  }
                   onClick={() => void handleAdd(d.id, d.name)}
                 >
-                  {addingDishId === d.id ? "Adding…" : "+ Add"}
+                  {!selectedMenu.restaurant.is_open_now
+                    ? "Closed"
+                    : addingDishId === d.id
+                      ? "Adding…"
+                      : "+ Add"}
                 </button>
               </div>
             ))
@@ -225,7 +272,20 @@ export default function BrowseTab({ onCartChanged }: BrowseTabProps) {
       </form>
 
       {error && <div className="alert alert-error">{error}</div>}
-      {notice && <div className="alert alert-success">{notice}</div>}
+      {notice && (
+        <div className="alert alert-success alert-with-action" role="status">
+          <span>{notice}</span>
+          {onViewCart && (
+            <button
+              type="button"
+              className="btn-link-inline"
+              onClick={onViewCart}
+            >
+              View Cart →
+            </button>
+          )}
+        </div>
+      )}
 
       {loading || menuLoading ? (
         <p className="empty-inline">Loading…</p>
@@ -273,7 +333,7 @@ export default function BrowseTab({ onCartChanged }: BrowseTabProps) {
               <div key={d.id} className="browse-item">
                 <div className="browse-item-info">
                   <div className="browse-item-title">
-                    <span className={`diet-dot diet-dot-${d.veg_type}`} />
+                    <DietMark vegType={d.veg_type} />
                     <strong>{d.name}</strong>
                     {d.jain_friendly && (
                       <span className="mini-tag mini-jain">Jain</span>
@@ -287,10 +347,14 @@ export default function BrowseTab({ onCartChanged }: BrowseTabProps) {
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
-                  disabled={addingDishId === d.id}
+                  disabled={addingDishId === d.id || !d.is_open_now}
                   onClick={() => void handleAdd(d.id, d.name)}
                 >
-                  {addingDishId === d.id ? "Adding…" : "+ Add"}
+                  {!d.is_open_now
+                    ? "Closed"
+                    : addingDishId === d.id
+                      ? "Adding…"
+                      : "+ Add"}
                 </button>
               </div>
             ))

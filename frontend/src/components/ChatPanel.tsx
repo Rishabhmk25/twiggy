@@ -94,6 +94,7 @@ export default function ChatPanel({
   onJumpToOrders,
 }: ChatPanelProps) {
   const [input, setInput] = useState("");
+  const [confirmClear, setConfirmClear] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -132,18 +133,40 @@ export default function ChatPanel({
         <div className="panel-title-group">
           <h2>Genie Chat</h2>
           <span className="badge badge-warm">
-            {streaming ? "Streaming…" : "SSE Live"}
+            {streaming ? "Thinking…" : "Connected"}
           </span>
         </div>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          onClick={onClearHistory}
-          disabled={streaming || messages.length === 0}
-          title="Clear chat history"
-        >
-          Clear history
-        </button>
+        {confirmClear ? (
+          <div className="inline-confirm" role="group" aria-label="Confirm clearing chat history">
+            <button
+              type="button"
+              className="btn btn-danger btn-sm"
+              onClick={() => {
+                setConfirmClear(false);
+                onClearHistory();
+              }}
+            >
+              Yes, clear
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setConfirmClear(false)}
+            >
+              Keep
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setConfirmClear(true)}
+            disabled={streaming || messages.length === 0}
+            title="Clear chat history"
+          >
+            Clear history
+          </button>
+        )}
       </div>
 
       <div className="chat-stream" role="log" aria-live="polite">

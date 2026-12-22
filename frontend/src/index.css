@@ -1592,21 +1592,112 @@ body {
   border: 1px solid #d9f99d;
 }
 
-.diet-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
+/* Accessible FSSAI-style square-dot diet marks (not color-only) */
+.diet-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 2px;
+  border: 1.5px solid var(--ok);
   flex-shrink: 0;
+  background: #fff;
+}
+
+.diet-mark-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
   background: var(--ok);
 }
 
-.diet-dot-egg {
-  background: #d97706;
+.diet-mark-egg {
+  border-color: #b45309;
 }
 
-.diet-dot-nonveg,
-.diet-dot-non_veg {
-  background: var(--err);
+.diet-mark-egg .diet-mark-dot {
+  background: #b45309;
+}
+
+.diet-mark-nonveg {
+  border-color: var(--err);
+}
+
+.diet-mark-nonveg .diet-mark-dot {
+  width: 0;
+  height: 0;
+  border-radius: 0;
+  background: transparent;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  border-bottom: 6px solid var(--err);
+}
+
+/* Global keyboard focus ring (F9) */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="tab"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Inline destructive confirm & helpers (F1, F2, F3, F4, F8) */
+.inline-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.high-value-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin-top: 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.high-value-check input {
+  margin-top: 0.15rem;
+  accent-color: var(--err);
+}
+
+.expiry-soon {
+  color: #b45309;
+  font-weight: 700;
+}
+
+.expiry-expired {
+  color: var(--err);
+  font-weight: 700;
+}
+
+.alert-with-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.btn-link-inline {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  font-size: 0.78rem;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+  white-space: nowrap;
+}
+
+.side-panel-anchor {
+  min-width: 0;
 }
 
 /* Modal */
