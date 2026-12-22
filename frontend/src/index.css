@@ -2525,6 +2525,16 @@ code {
   border-color: var(--err-border);
 }
 
+.preview-pulse {
+  animation: tg-preview-pulse 0.85s ease-out;
+}
+
+@keyframes tg-preview-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(217, 79, 28, 0.45), var(--shadow-preview); }
+  50% { box-shadow: 0 0 0 6px rgba(217, 79, 28, 0.16), var(--shadow-preview); }
+  100% { box-shadow: var(--shadow-preview); }
+}
+
 .preview-sheet-head {
   display: flex;
   align-items: flex-start;

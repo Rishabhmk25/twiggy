@@ -664,7 +664,27 @@ export default function App() {
             onSend={(t) => void handleSendChat(t)}
             onStop={() => abortRef.current?.abort()}
             onClearHistory={() => void handleClearHistory()}
-            onJumpToCart={() => setCartMobileOpen(true)}
+            onJumpToCart={(targetPreview) => {
+              if (targetPreview) {
+                setPreview(targetPreview);
+              }
+              setCartMobileOpen(true);
+              window.setTimeout(() => {
+                const el =
+                  document.querySelector<HTMLElement>(".preview-sheet") ??
+                  document.querySelector<HTMLElement>(".tg-cart-panel");
+                if (el) {
+                  el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                  el.classList.remove("preview-pulse");
+                  void el.offsetWidth;
+                  el.classList.add("preview-pulse");
+                  const confirmBtn = el.querySelector<HTMLButtonElement>(
+                    ".preview-sheet-actions .btn-primary, .preview-sheet-actions .btn-danger",
+                  );
+                  confirmBtn?.focus({ preventScroll: true });
+                }
+              }, 60);
+            }}
             onJumpToOrders={() => {
               setActiveView("orders");
               void refreshOrders();

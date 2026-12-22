@@ -33,7 +33,7 @@ interface ChatPanelProps {
   onSend: (text: string) => void;
   onStop: () => void;
   onClearHistory: () => void;
-  onJumpToCart: () => void;
+  onJumpToCart: (preview?: ChatMessage["preview"]) => void;
   onJumpToOrders: () => void;
   onCartChanged: () => void;
 }
@@ -649,7 +649,7 @@ export default function ChatPanel({
                       <button
                         type="button"
                         className="btn btn-primary btn-sm"
-                        onClick={onJumpToCart}
+                        onClick={() => onJumpToCart(msg.preview)}
                       >
                         Review &amp; confirm →
                       </button>
