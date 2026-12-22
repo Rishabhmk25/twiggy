@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     base_dispatch_minutes: int = 5
     fixed_clock_iso: str | None = None
     auto_seed_on_startup: bool = True
+    llm_api_key: str | None = None
+    llm_base_url: str = "https://api.openai.com/v1"
+    llm_model: str = "gpt-4o-mini"
 
     @property
     def normalized_database_url(self) -> str:
