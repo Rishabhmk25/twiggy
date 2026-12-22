@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+import logging
 from pathlib import Path
 import uuid
 
@@ -19,8 +20,27 @@ from backend.app.seed import seed_database
 from backend.app.services.audit_log import log_event
 
 
+def _warn_if_fixed_clock_in_non_test_db() -> None:
+    """Log a loud warning if FIXED_CLOCK_ISO is active against a non-test database."""
+    fixed = (settings.fixed_clock_iso or "").strip()
+    if not fixed:
+        return
+    url = settings.normalized_database_url.lower()
+    is_test_db = (":memory:" in url) or ("test" in url) or ("/tmp/" in url)
+    if not is_test_db:
+        dialect = "sqlite" if url.startswith("sqlite") else "postgres"
+        log_event(
+            "fixed_clock_warning",
+            level=logging.WARNING,
+            message="FIXED_CLOCK_ISO is set against a non-test database; opening hours, preview TTLs, and order status progression are FROZEN.",
+            fixed_clock_iso=fixed,
+            db_dialect=dialect,
+        )
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
+    _warn_if_fixed_clock_in_non_test_db()
     init_db()
     if settings.auto_seed_on_startup:
         with SessionLocal() as session:
