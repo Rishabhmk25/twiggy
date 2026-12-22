@@ -1617,6 +1617,11 @@ code {
   max-height: 140px;
 }
 
+.composer-input:focus,
+.composer-input:focus-visible {
+  outline: none;
+}
+
 .composer-actions {
   display: flex;
   align-items: center;
