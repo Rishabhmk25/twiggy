@@ -379,18 +379,23 @@ def search_dishes(
         stmt = stmt.filter(Dish.spice_level <= max_spice)
 
     rows = stmt.all()
-    results: list[dict[str, Any]] = []
+    name_matches: list[dict[str, Any]] = []
+    other_matches: list[dict[str, Any]] = []
     for dish, restaurant in rows:
         if not is_dish_safe_for_user(dish, profile.diet, merged_allergens):
             continue
 
         clean_name = sanitize_dish_name(dish.name)
+        is_name_match = True
         if norm_query:
-            if (
-                norm_query not in clean_name.lower()
-                and norm_query not in restaurant.name.lower()
-                and norm_query not in restaurant.cuisine.lower()
+            if norm_query in clean_name.lower():
+                is_name_match = True
+            elif (
+                norm_query in restaurant.name.lower()
+                or norm_query in restaurant.cuisine.lower()
             ):
+                is_name_match = False
+            else:
                 continue
 
         is_open_now = is_restaurant_open(bool(restaurant.is_open), restaurant.open_hours, eval_now)
@@ -415,7 +420,14 @@ def search_dishes(
                 "eta_minutes": eta_minutes,
             }
         )
-        results.append(item)
+        if is_name_match:
+            name_matches.append(item)
+        else:
+            other_matches.append(item)
+
+    # Prefer dishes whose actual name matches the query so searching "biryani"
+    # never returns desserts from a restaurant named "Biryani Express 31".
+    results = name_matches if (norm_query and name_matches) else (name_matches + other_matches)
 
     results.sort(
         key=lambda item: (

@@ -103,12 +103,15 @@ function extractErrorCode(result: unknown): string | null {
   return null;
 }
 
+function formatAllergenLabel(raw: string): string {
+  return raw.replace(/_/g, " ");
+}
+
 function extractDishesFromTraces(traces?: ToolTrace[]): RecommendedDish[] {
   if (!traces || traces.length === 0) return [];
-  const seen = new Set<string>();
-  const out: RecommendedDish[] = [];
-
-  for (const t of traces) {
+  // Prefer the latest search_dishes / get_menu trace that returned results
+  for (let i = traces.length - 1; i >= 0; i -= 1) {
+    const t = traces[i];
     if (t.status === "error" || !t.result || typeof t.result !== "object") continue;
     const res = t.result as Record<string, unknown>;
     let candidates: unknown[] = [];
@@ -124,7 +127,10 @@ function extractDishesFromTraces(traces?: ToolTrace[]): RecommendedDish[] {
         );
       }
     }
+    if (candidates.length === 0) continue;
 
+    const seen = new Set<string>();
+    const out: RecommendedDish[] = [];
     for (const raw of candidates) {
       if (!raw || typeof raw !== "object") continue;
       const d = raw as Record<string, unknown>;
@@ -149,10 +155,11 @@ function extractDishesFromTraces(traces?: ToolTrace[]): RecommendedDish[] {
           : undefined,
         eta_minutes: typeof d.eta_minutes === "number" ? d.eta_minutes : undefined,
       });
-      if (out.length >= 4) return out;
+      if (out.length >= 4) break;
     }
+    if (out.length > 0) return out;
   }
-  return out;
+  return [];
 }
 
 function safeStringify(value: unknown): string {
@@ -611,7 +618,7 @@ export default function ChatPanel({
                             <div className="allergen-pill-row">
                               {dish.allergens.map((a) => (
                                 <span key={a} className="allergen-tag">
-                                  Contains {a}
+                                  Contains {formatAllergenLabel(a)}
                                 </span>
                               ))}
                             </div>
