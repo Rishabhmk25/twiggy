@@ -141,12 +141,15 @@ class LLMScheduler:
 
     def execute(
         self,
-        request_fn: Callable[[], httpx.Response],
+        request_fn: Callable[[], httpx.Response] | None = None,
         *,
+        request_with_timeout: Callable[[float | None], httpx.Response] | None = None,
         deadline: float | None = None,
         on_status: Callable[[int, int], None] | None = None,
     ) -> httpx.Response:
         """Run a single LLM HTTP request under global pacing and safe retry policy."""
+        if request_fn is None and request_with_timeout is None:
+            raise ValueError("Either request_fn or request_with_timeout must be provided.")
         if deadline is None:
             acquired = self._inflight_lock.acquire()
         else:
@@ -173,8 +176,28 @@ class LLMScheduler:
 
                 self._acquire_slot(deadline)
 
+                remaining_timeout: float | None = None
+                if deadline is not None:
+                    remaining_timeout = deadline - self._clock()
+                    if remaining_timeout <= 0:
+                        raise LLMRateLimitError(
+                            "The assistant reached its time limit for this turn. Please try a simpler request.",
+                            status_code=504,
+                        )
+
                 try:
-                    resp = request_fn()
+                    if request_with_timeout is not None:
+                        resp = request_with_timeout(remaining_timeout)
+                    else:
+                        assert request_fn is not None
+                        resp = request_fn()
+                except httpx.TimeoutException as exc:
+                    if on_status is not None:
+                        on_status(504, attempt)
+                    raise LLMRateLimitError(
+                        "The assistant reached its time limit for this turn. Please try a simpler request.",
+                        status_code=504,
+                    ) from exc
                 except httpx.RequestError as exc:
                     if on_status is not None:
                         on_status(0, attempt)

@@ -612,8 +612,16 @@ def _call_openai_compatible(
     }
     active_scheduler = scheduler if scheduler is not None else default_llm_scheduler
     with httpx.Client(timeout=45.0) as client:
+        def _send(remaining_timeout: float | None) -> httpx.Response:
+            effective_timeout = (
+                45.0
+                if remaining_timeout is None
+                else min(45.0, max(0.01, remaining_timeout))
+            )
+            return client.post(url, json=payload, headers=headers, timeout=effective_timeout)
+
         resp = active_scheduler.execute(
-            lambda: client.post(url, json=payload, headers=headers),
+            request_with_timeout=_send,
             deadline=deadline,
             on_status=lambda status_code, attempt: log_event(
                 "llm_response",

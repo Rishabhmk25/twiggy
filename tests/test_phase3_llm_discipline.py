@@ -220,3 +220,23 @@ def test_scheduler_held_lock_times_out_at_deadline():
     finally:
         sched._inflight_lock.release()
 
+
+def test_scheduler_slow_transport_bounded_by_deadline():
+    sched = LLMScheduler(max_rpm=30, min_interval_seconds=0.0, max_retries=2)
+    observed_timeouts: list[float | None] = []
+
+    def _slow_call(remaining_timeout: float | None) -> httpx.Response:
+        observed_timeouts.append(remaining_timeout)
+        assert remaining_timeout is not None and remaining_timeout <= 0.25
+        time.sleep(remaining_timeout)
+        raise httpx.ReadTimeout("timed out")
+
+    t0 = time.monotonic()
+    with pytest.raises(LLMRateLimitError) as exc_info:
+        sched.execute(request_with_timeout=_slow_call, deadline=t0 + 0.20)
+    elapsed = time.monotonic() - t0
+    assert exc_info.value.status_code == 504
+    assert elapsed < 1.0
+    assert len(observed_timeouts) == 1
+
+
