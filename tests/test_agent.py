@@ -340,9 +340,12 @@ def test_max_8_tool_calls_enforced(db_session, user_and_profile):
 
 
 def test_unconfigured_llm_key_returns_friendly_message(client, user_and_profile, monkeypatch):
+    from backend.app.config import settings
+
     _user, _profile, token = user_and_profile
-    for var in ("LLM_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"):
+    for var in ("LLM_API_KEY", "GROQ_API_KEY", "NVIDIA_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"):
         monkeypatch.delenv(var, raising=False)
+    monkeypatch.setattr(settings, "llm_api_key", None)
 
     resp = client.post(
         "/api/chat",

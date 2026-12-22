@@ -1220,10 +1220,12 @@ code {
   flex-direction: column;
   gap: 0.5rem;
   max-width: 92%;
+  width: 100%;
 }
 
 .msg-entry-user .msg-inner {
   align-items: flex-end;
+  width: auto;
 }
 
 .msg-bubble-clean {

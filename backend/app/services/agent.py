@@ -82,17 +82,19 @@ AGENT_TOOLS: list[dict[str, Any]] = [
             "name": "search_dishes",
             "description": (
                 "Search dishes across restaurants filtered strictly by the user's diet "
-                "and allergen profile."
+                "and allergen profile. For spicy dishes, use min_spice=3 or 4 instead of "
+                "passing 'spicy' as query. For mild dishes, use max_spice."
             ),
             "parameters": {
                 "type": "object",
                 "properties": {
                     "city": {"type": "string", "description": "City name (defaults to user profile city)."},
-                    "query": {"type": "string", "description": "Dish, restaurant, or cuisine keyword."},
+                    "query": {"type": "string", "description": "Dish, restaurant, or cuisine keyword (do NOT pass adjectives like 'spicy' or 'veg')."},
                     "cuisine": {"type": "string", "description": "Cuisine filter."},
                     "max_price": {"type": "integer", "description": "Maximum dish price in INR."},
                     "min_rating": {"type": "number", "description": "Minimum dish rating."},
-                    "max_spice": {"type": "integer", "description": "Maximum spice level (0-5)."},
+                    "min_spice": {"type": "integer", "description": "Minimum spice level (0-5). Use 3 or 4 for spicy requests."},
+                    "max_spice": {"type": "integer", "description": "Maximum spice level (0-5). Use 0-2 for mild requests."},
                     "max_eta": {"type": "integer", "description": "Maximum ETA in minutes."},
                     "excluded_allergens": {
                         "type": "array",
@@ -481,6 +483,7 @@ def _execute_tool(
                 cuisine=args.get("cuisine"),
                 max_price=args.get("max_price"),
                 min_rating=args.get("min_rating"),
+                min_spice=args.get("min_spice"),
                 max_spice=args.get("max_spice"),
                 max_eta=args.get("max_eta"),
                 excluded_allergens=args.get("excluded_allergens"),

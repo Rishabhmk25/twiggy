@@ -313,6 +313,7 @@ def search_dishes(
     cuisine: str | None = None,
     max_price: int | None = None,
     min_rating: float | None = None,
+    min_spice: int | None = None,
     max_spice: int | None = None,
     max_eta: int | None = None,
     excluded_allergens: Iterable[str] | None = None,
@@ -335,6 +336,8 @@ def search_dishes(
         stmt = stmt.filter(Dish.price <= max_price)
     if min_rating is not None:
         stmt = stmt.filter(Dish.rating >= min_rating)
+    if min_spice is not None:
+        stmt = stmt.filter(Dish.spice_level >= min_spice)
     if max_spice is not None:
         stmt = stmt.filter(Dish.spice_level <= max_spice)
 
