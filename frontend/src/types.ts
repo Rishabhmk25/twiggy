@@ -155,7 +155,9 @@ export interface DishSearchResponse {
 
 export interface CartItem {
   dish_id: string;
+  dish_name?: string;
   name: string;
+  unit_price?: number;
   price: number;
   quantity: number;
   line_total?: number;
@@ -179,8 +181,10 @@ export interface Cart {
 
 export interface OrderPreviewItem {
   dish_id?: string;
+  dish_name?: string;
   name: string;
   quantity: number;
+  unit_price?: number;
   price: number;
   line_total?: number;
 }
@@ -210,8 +214,10 @@ export type OrderStatus =
 
 export interface OrderItem {
   dish_id?: string;
+  dish_name?: string;
   name: string;
   quantity: number;
+  unit_price?: number;
   price: number;
   line_total?: number;
 }

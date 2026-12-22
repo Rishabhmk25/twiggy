@@ -37,6 +37,14 @@ function computeRemaining(expiresAt?: string | null): number | null {
   return Math.floor((ms - Date.now()) / 1000);
 }
 
+function getItemName(item: { dish_name?: string; name?: string }): string {
+  return item.dish_name || item.name || "Item";
+}
+
+function getItemUnitPrice(item: { unit_price?: number; price?: number }): number {
+  return item.unit_price ?? item.price ?? 0;
+}
+
 function formatCountdown(secs: number): string {
   const c = Math.max(0, Math.floor(secs));
   return `${Math.floor(c / 60)}:${String(c % 60).padStart(2, "0")}`;
@@ -178,12 +186,16 @@ export default function CartDrawer({
 
               <ul className="preview-sheet-items">
                 {preview.items.map((item, idx) => (
-                  <li key={item.dish_id ?? `${item.name}-${idx}`}>
+                  <li key={item.dish_id ?? `${getItemName(item)}-${idx}`}>
                     <span>
-                      <span className="qty-badge">{item.quantity}×</span> {item.name}
+                      <span className="qty-badge">{item.quantity}×</span>{" "}
+                      {getItemName(item)}
                     </span>
                     <strong className="tabular">
-                      {formatINR(item.line_total ?? item.price * item.quantity)}
+                      {formatINR(
+                        item.line_total ??
+                          getItemUnitPrice(item) * item.quantity,
+                      )}
                     </strong>
                   </li>
                 ))}
@@ -389,10 +401,10 @@ export default function CartDrawer({
                     <div className="cart-line-info">
                       <div className="cart-line-title">
                         <DietMark vegType={item.veg_type} size={12} />
-                        <strong>{item.name}</strong>
+                        <strong>{getItemName(item)}</strong>
                       </div>
                       <span className="cart-line-price tabular">
-                        {formatINR(item.price)} each
+                        {formatINR(getItemUnitPrice(item))} each
                       </span>
                       {item.allergens && item.allergens.length > 0 && (
                         <div className="cart-line-allergens">
@@ -410,7 +422,7 @@ export default function CartDrawer({
                         <button
                           type="button"
                           className="qty-btn"
-                          aria-label={`Decrease quantity of ${item.name}`}
+                          aria-label={`Decrease quantity of ${getItemName(item)}`}
                           disabled={cartLoading}
                           onClick={() => onUpdateQty(item.dish_id, item.quantity - 1)}
                         >
@@ -420,7 +432,7 @@ export default function CartDrawer({
                         <button
                           type="button"
                           className="qty-btn"
-                          aria-label={`Increase quantity of ${item.name}`}
+                          aria-label={`Increase quantity of ${getItemName(item)}`}
                           disabled={cartLoading}
                           onClick={() => onUpdateQty(item.dish_id, item.quantity + 1)}
                         >
@@ -430,7 +442,7 @@ export default function CartDrawer({
                       <button
                         type="button"
                         className="btn-remove"
-                        aria-label={`Remove ${item.name}`}
+                        aria-label={`Remove ${getItemName(item)}`}
                         disabled={cartLoading}
                         onClick={() => onUpdateQty(item.dish_id, 0)}
                       >

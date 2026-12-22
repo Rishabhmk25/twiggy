@@ -150,19 +150,30 @@ export default function OrdersView({
 
                 {order.items && order.items.length > 0 && (
                   <ul className="order-sheet-items">
-                    {order.items.map((item, idx) => (
-                      <li key={item.dish_id ?? `${item.name}-${idx}`}>
-                        <span>
-                          <span className="qty-badge">{item.quantity}×</span>{" "}
-                          {item.name}
-                        </span>
-                        <span className="tabular">
-                          {formatINR(
-                            item.line_total ?? item.price * item.quantity,
-                          )}
-                        </span>
-                      </li>
-                    ))}
+                    {order.items.map((item, idx) => {
+                      const raw = item as {
+                        dish_id?: string;
+                        dish_name?: string;
+                        name?: string;
+                        quantity: number;
+                        unit_price?: number;
+                        price?: number;
+                        line_total?: number;
+                      };
+                      const label = raw.dish_name || raw.name || "Item";
+                      const unit = raw.unit_price ?? raw.price ?? 0;
+                      return (
+                        <li key={raw.dish_id ?? `${label}-${idx}`}>
+                          <span>
+                            <span className="qty-badge">{raw.quantity}×</span>{" "}
+                            {label}
+                          </span>
+                          <span className="tabular">
+                            {formatINR(raw.line_total ?? unit * raw.quantity)}
+                          </span>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
 
