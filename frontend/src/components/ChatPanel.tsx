@@ -245,9 +245,10 @@ export default function ChatPanel({
     <section className="panel chat-panel" aria-label="Twiggy Genie Chat">
       <div className="panel-header">
         <div className="panel-title-group">
-          <h2>Genie Chat</h2>
-          <span className="badge badge-warm">
-            {streaming ? "Thinking…" : "Connected"}
+          <h2>Genie</h2>
+          <span className={`chat-status-inline ${streaming ? "chat-status-active" : ""}`}>
+            <span className="chat-status-dot" aria-hidden="true" />
+            {streaming ? "Thinking…" : "Ready"}
           </span>
         </div>
         {confirmClear ? (
@@ -292,14 +293,17 @@ export default function ChatPanel({
       >
         {messages.length === 0 ? (
           <div className="chat-empty">
-            <div className="chat-empty-icon" aria-hidden="true">
-              ✦
+            <div className="chat-empty-mark" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <path d="M4 13h16a8 8 0 0 1-16 0Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+                <path d="M9 7c0 1.4-1 2.1-1 3.3M14.5 5.5c0 1.7-1 2.4-1 3.8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
             </div>
             <h3>What are you craving today?</h3>
             <p>
-              Ask Genie to search open restaurants, respect your allergens &amp;
-              budget, build your cart, and prepare an order preview before you
-              confirm.
+              Tell Genie your mood, budget, or dietary rule. It checks open
+              kitchens, enforces your allergens, and prepares a preview before
+              you confirm.
             </p>
             <div className="starter-grid">
               {STARTER_PROMPTS.map((prompt) => (

@@ -393,8 +393,11 @@ export default function CartOrdersPanel({
               <p className="empty-inline">Loading cart…</p>
             ) : !cart || cart.is_empty || cart.items.length === 0 ? (
               <div className="empty-state">
-                <div className="empty-state-icon" aria-hidden="true">
-                  🛒
+                <div className="empty-state-mark" aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                    <path d="M6 7h12l1 13H5L6 7Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+                    <path d="M9 7V6a3 3 0 0 1 6 0v1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                  </svg>
                 </div>
                 <h3>Your cart is empty</h3>
                 <p>
@@ -588,8 +591,11 @@ export default function CartOrdersPanel({
 
             {orders.length === 0 ? (
               <div className="empty-state">
-                <div className="empty-state-icon" aria-hidden="true">
-                  🧾
+                <div className="empty-state-mark" aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                    <path d="M6 4h12v16l-2.5-1.5L13 20l-2.5-1.5L8 20l-2-1.5V4Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+                    <path d="M9 9h6M9 13h4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                  </svg>
                 </div>
                 <h3>No orders yet</h3>
                 <p>

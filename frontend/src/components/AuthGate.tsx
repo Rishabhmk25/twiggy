@@ -148,13 +148,15 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
     <div className="auth-stage">
       <div className="auth-card">
         <div className="auth-hero">
-          <div className="brand-mark brand-mark-lg" aria-hidden="true">
-            TG
+          <div className="auth-wordmark">
+            <span>twiggy</span>
+            <span className="wordmark-sub">genie</span>
+            <span className="wordmark-dot" aria-hidden="true" />
           </div>
-          <h2>Welcome to Twiggy Genie</h2>
+          <h2>Thoughtful ordering, built around your diet.</h2>
           <p>
-            Safety-first conversational food discovery &amp; ordering across 6
-            Indian cities. Every recommendation respects your diet and allergens.
+            Search open kitchens across 6 Indian cities with strict allergen and
+            budget guardrails. Nothing is placed until you confirm.
           </p>
         </div>
 
