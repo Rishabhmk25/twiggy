@@ -895,6 +895,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=30)
     parser.add_argument("--clock", default=DEFAULT_CLOCK)
     parser.add_argument("--output", default=DEFAULT_OUTPUT_PATH)
+    parser.add_argument("--min-interval", type=float, default=0.0, help="Minimum seconds to sleep between LLM intents (e.g. 5.0 for 40 RPM limits).")
     parser.add_argument("--input-cost-per-1k", type=float, default=0.00015)
     parser.add_argument("--output-cost-per-1k", type=float, default=0.00060)
     args = parser.parse_args(argv)
@@ -913,10 +914,12 @@ def main(argv: list[str] | None = None) -> int:
     engine, factory, tmpdir = _make_temp_session_factory(args.dataset_dir)
     try:
         results: list[IntentResult] = []
-        for intent in selected_intents:
+        for idx, intent in enumerate(selected_intents):
             if args.mode == "deterministic":
                 results.append(_eval_dataset_intent_deterministic(factory, intent, args.clock))
             else:
+                if idx > 0 and args.min_interval > 0:
+                    time.sleep(args.min_interval)
                 results.append(
                     _eval_intent_llm(
                         factory,

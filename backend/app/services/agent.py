@@ -279,7 +279,7 @@ def get_llm_config() -> dict[str, str] | None:
         return {
             "api_key": nvidia_key,
             "base_url": (explicit_base or "https://integrate.api.nvidia.com/v1").rstrip("/"),
-            "model": explicit_model or "meta/llama-3.3-70b-instruct",
+            "model": explicit_model or "nvidia/nemotron-3.5-lightning-30b-a3b",
         }
     fallback_key = openai_key or gemini_key
     if fallback_key:
