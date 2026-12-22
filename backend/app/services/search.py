@@ -210,7 +210,7 @@ def search_restaurants(
     target_city = (city or profile.city or "").strip()
     merged_allergens = _merge_excluded_allergens(profile.allergens, excluded_allergens)
     user_lat, user_lng = _resolve_user_coords(profile)
-    norm_query = query.strip().lower() if isinstance(query, str) and query.strip() else None
+    norm_query = _normalize_search_query(query)
 
     stmt = db.query(Restaurant)
     if target_city:
@@ -341,6 +341,19 @@ def get_menu(
     }
 
 
+def _normalize_search_query(query: str | None) -> str | None:
+    if not isinstance(query, str):
+        return None
+    q = _WHITESPACE_RE.sub(" ", query.strip().lower())
+    if not q:
+        return None
+    if len(q) > 4 and q.endswith("ies"):
+        return q[:-3] + "y"
+    if len(q) > 3 and q.endswith("s") and not q.endswith("ss"):
+        return q[:-1]
+    return q
+
+
 def search_dishes(
     db: Session,
     profile: Profile,
@@ -362,7 +375,7 @@ def search_dishes(
     target_city = (city or profile.city or "").strip()
     merged_allergens = _merge_excluded_allergens(profile.allergens, excluded_allergens)
     user_lat, user_lng = _resolve_user_coords(profile)
-    norm_query = query.strip().lower() if isinstance(query, str) and query.strip() else None
+    norm_query = _normalize_search_query(query)
 
     stmt = db.query(Dish, Restaurant).join(Restaurant, Dish.restaurant_id == Restaurant.id)
     if target_city:
@@ -390,10 +403,7 @@ def search_dishes(
         if norm_query:
             if norm_query in clean_name.lower():
                 is_name_match = True
-            elif (
-                norm_query in restaurant.name.lower()
-                or norm_query in restaurant.cuisine.lower()
-            ):
+            elif norm_query in restaurant.cuisine.lower():
                 is_name_match = False
             else:
                 continue
