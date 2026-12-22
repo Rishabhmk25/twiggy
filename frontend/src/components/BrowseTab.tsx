@@ -280,6 +280,11 @@ export default function BrowseTab({ onCartChanged, onViewCart }: BrowseTabProps)
         <input
           type="text"
           className="field-input field-input-sm"
+          aria-label={
+            mode === "restaurants"
+              ? "Search restaurants or cuisines"
+              : "Search dishes"
+          }
           placeholder={
             mode === "restaurants"
               ? "Search restaurants or cuisines…"
@@ -363,7 +368,10 @@ export default function BrowseTab({ onCartChanged, onViewCart }: BrowseTabProps)
                   </div>
                   <div className="muted-sm">
                     {d.restaurant_name} · {formatINR(d.price)} ·{" "}
-                    {d.eta_minutes}m
+                    {d.eta_minutes}m · Spice {d.spice_level}/5
+                    {d.allergens.length > 0
+                      ? ` · Contains: ${d.allergens.join(", ")}`
+                      : ""}
                   </div>
                 </div>
                 <button

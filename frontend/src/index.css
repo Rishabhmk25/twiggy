@@ -7,7 +7,7 @@
   --border-strong: #d6cbbd;
   --text: #1c1917;
   --text-soft: #44403c;
-  --muted: #78716c;
+  --muted: #57534e;
   --accent: #ea580c;
   --accent-hover: #c2410c;
   --accent-soft: #fff1e6;
@@ -32,7 +32,6 @@
   --shadow-md: 0 8px 24px -6px rgba(28, 25, 23, 0.09);
   --shadow-lg: 0 20px 50px -12px rgba(28, 25, 23, 0.22);
   font-family:
-    Inter,
     system-ui,
     -apple-system,
     BlinkMacSystemFont,
@@ -1759,4 +1758,100 @@ textarea:focus-visible,
   .msg-row {
     max-width: 100%;
   }
+}
+
+/* Touch target comfort on mobile / coarse pointers */
+@media (pointer: coarse), (max-width: 600px) {
+  .qty-btn,
+  .btn-icon,
+  .btn-remove {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .chip,
+  .seg-btn,
+  .starter-mini {
+    min-height: 40px;
+  }
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Polish helpers: preview dot, status stepper, cart safety tags, alert dismiss */
+.tab-preview-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  margin-left: 0.35rem;
+  vertical-align: middle;
+}
+
+.cart-item-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.2rem;
+}
+
+.order-stepper {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.25rem;
+  margin: 0.55rem 0 0.4rem;
+}
+
+.order-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.62rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.order-step-bar {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.order-step-done .order-step-bar,
+.order-step-active .order-step-bar {
+  background: var(--ok);
+}
+
+.order-step-active {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.order-address-line {
+  font-size: 0.76rem;
+  color: var(--muted);
+  margin: 0.25rem 0 0.45rem;
+}
+
+.cancel-lock-note {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.jump-latest-btn {
+  align-self: center;
+  margin: 0.25rem auto;
 }

@@ -124,6 +124,13 @@ export default function CartOrdersPanel({
             onClick={() => onTabChange("cart")}
           >
             Cart {itemCount > 0 ? `(${itemCount})` : ""}
+            {preview && activeTab !== "cart" && (
+              <span
+                className="tab-preview-dot"
+                title="Order preview awaiting confirmation"
+                aria-label="Order preview awaiting confirmation"
+              />
+            )}
           </button>
           <button
             type="button"
@@ -394,6 +401,28 @@ export default function CartOrdersPanel({
                         <span className="muted-sm">
                           {formatINR(item.price)} each
                         </span>
+                        {(item.veg_type ||
+                          (item.allergens && item.allergens.length > 0)) && (
+                          <div className="cart-item-tags">
+                            {item.veg_type && (
+                              <span className="mini-tag">
+                                {item.veg_type === "veg"
+                                  ? "Veg"
+                                  : item.veg_type === "egg"
+                                    ? "Egg"
+                                    : "Non-veg"}
+                              </span>
+                            )}
+                            {item.allergens?.map((a) => (
+                              <span
+                                key={a}
+                                className="mini-tag mini-closed"
+                              >
+                                {a}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
                       <div className="cart-item-controls">
                         <div className="qty-stepper">
@@ -523,6 +552,42 @@ export default function CartOrdersPanel({
                         </span>
                       </div>
 
+                      {statusUpper !== "CANCELLED" && (
+                        <div
+                          className="order-stepper"
+                          aria-label={`Order progress: ${formatOrderStatus(statusUpper)}`}
+                        >
+                          {[
+                            { key: "PLACED", label: "Placed" },
+                            { key: "CONFIRMED", label: "Confirmed" },
+                            { key: "PREPARING", label: "Preparing" },
+                            { key: "OUT_FOR_DELIVERY", label: "On way" },
+                            { key: "DELIVERED", label: "Delivered" },
+                          ].map((step, idx, arr) => {
+                            const activeIdx = arr.findIndex(
+                              (s) => s.key === statusUpper,
+                            );
+                            const isDone = activeIdx >= 0 && idx < activeIdx;
+                            const isActive = idx === activeIdx;
+                            return (
+                              <div
+                                key={step.key}
+                                className={`order-step ${isDone ? "order-step-done" : ""} ${isActive ? "order-step-active" : ""}`}
+                              >
+                                <span className="order-step-bar" aria-hidden="true" />
+                                <span>{step.label}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {order.address && (
+                        <p className="order-address-line">
+                          Delivering to: {order.address}
+                        </p>
+                      )}
+
                       {order.items && order.items.length > 0 && (
                         <ul className="order-items-list">
                           {order.items.map((item, idx) => (
@@ -552,7 +617,9 @@ export default function CartOrdersPanel({
                               </span>
                             )}
                         </div>
-                        {confirmCancelOrderId === id && cancellable ? (
+                        {statusUpper === "DELIVERED" ||
+                        statusUpper === "CANCELLED" ? null : confirmCancelOrderId ===
+                            id && cancellable ? (
                           <div className="inline-confirm" role="group" aria-label={`Confirm cancelling order ${id.slice(0, 8)}`}>
                             <button
                               type="button"
@@ -572,20 +639,18 @@ export default function CartOrdersPanel({
                               Keep
                             </button>
                           </div>
-                        ) : (
+                        ) : cancellable ? (
                           <button
                             type="button"
                             className="btn btn-outline-danger btn-sm"
-                            disabled={!cancellable}
-                            title={
-                              cancellable
-                                ? "Cancel this order"
-                                : "Cannot cancel once preparing"
-                            }
                             onClick={() => setConfirmCancelOrderId(id)}
                           >
                             Cancel Order
                           </button>
+                        ) : (
+                          <span className="cancel-lock-note">
+                            Cancellation closed once preparing
+                          </span>
                         )}
                       </div>
                     </article>

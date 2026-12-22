@@ -18,11 +18,47 @@ interface ChatPanelProps {
   onJumpToOrders: () => void;
 }
 
+function getRefusalLabel(trace: ToolTrace): string | null {
+  if (trace.status !== "error" && !isErrorResult(trace.result)) return null;
+  const code = extractErrorCode(trace.result);
+  if (!code) return "error";
+  const upper = code.toUpperCase();
+  if (upper.includes("SAFETY") || upper.includes("ALLERGEN") || upper.includes("DIET")) {
+    return "Blocked: safety rule";
+  }
+  if (upper.includes("CLOSED")) return "Blocked: closed";
+  if (upper.includes("BUDGET")) return "Blocked: over budget";
+  if (upper.includes("HIGH_VALUE")) return "Needs 2nd confirm";
+  if (upper.includes("INVALID_CONFIRMATION")) return "Invalid/stale confirm";
+  if (upper.includes("DIFFERENT_RESTAURANT")) return "One restaurant per cart";
+  if (upper.includes("CANCEL")) return "Cancel unavailable";
+  return "Blocked";
+}
+
+function isErrorResult(result: unknown): boolean {
+  return (
+    typeof result === "object" &&
+    result !== null &&
+    "error" in result &&
+    Boolean((result as { error?: unknown }).error)
+  );
+}
+
+function extractErrorCode(result: unknown): string | null {
+  if (typeof result !== "object" || result === null) return null;
+  const r = result as { code?: unknown; error?: unknown };
+  if (typeof r.code === "string") return r.code;
+  if (typeof r.error === "string") return r.error;
+  return null;
+}
+
 function ToolTraceBadge({ trace }: { trace: ToolTrace }) {
   const [open, setOpen] = useState(false);
+  const refusalLabel = getRefusalLabel(trace);
+  const visualStatus = refusalLabel ? "error" : trace.status;
 
   return (
-    <div className={`trace-card trace-${trace.status}`}>
+    <div className={`trace-card trace-${visualStatus}`}>
       <button
         type="button"
         className="trace-toggle"
@@ -35,9 +71,7 @@ function ToolTraceBadge({ trace }: { trace: ToolTrace }) {
           <span className="trace-status">
             {trace.status === "running"
               ? "running…"
-              : trace.status === "error"
-                ? "error"
-                : "done"}
+              : refusalLabel ?? "done"}
           </span>
         </span>
         <span className="trace-chevron" aria-hidden="true">
@@ -95,12 +129,23 @@ export default function ChatPanel({
 }: ChatPanelProps) {
   const [input, setInput] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
+  const [stickToBottom, setStickToBottom] = useState(true);
+  const streamRef = useRef<HTMLDivElement | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, streaming]);
+    if (stickToBottom) {
+      endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+  }, [messages, streaming, stickToBottom]);
+
+  function handleStreamScroll() {
+    const el = streamRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setStickToBottom(distanceFromBottom < 80);
+  }
 
   function submitCurrent() {
     const trimmed = input.trim();
@@ -169,7 +214,13 @@ export default function ChatPanel({
         )}
       </div>
 
-      <div className="chat-stream" role="log" aria-live="polite">
+      <div
+        className="chat-stream"
+        role="log"
+        aria-live="polite"
+        ref={streamRef}
+        onScroll={handleStreamScroll}
+      >
         {messages.length === 0 ? (
           <div className="chat-empty">
             <div className="chat-empty-icon" aria-hidden="true">

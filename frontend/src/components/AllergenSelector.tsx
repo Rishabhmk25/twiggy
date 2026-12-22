@@ -69,6 +69,7 @@ export default function AllergenSelector({
             className="chip chip-active chip-danger"
             onClick={() => toggle(allergen)}
             title="Click to remove"
+            aria-label={`Remove ${allergen} allergen exclusion`}
           >
             No {allergen} ×
           </button>
@@ -79,6 +80,7 @@ export default function AllergenSelector({
         <input
           type="text"
           className="field-input field-input-sm"
+          aria-label="Add other allergen to exclude"
           placeholder="Add other allergen (e.g. mustard)"
           value={custom}
           onChange={(e) => setCustom(e.target.value)}
