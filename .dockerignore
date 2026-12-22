@@ -1,0 +1,23 @@
+# Local dependencies and build outputs (prevent overwriting locked Docker layers)
+frontend/node_modules
+frontend/dist
+node_modules
+.venv
+
+# Secrets and local databases
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+
+# Git, caches, and tests
+.git
+.github
+__pycache__
+**/__pycache__
+*.pyc
+.pytest_cache
+.impeccable
+*.zip
