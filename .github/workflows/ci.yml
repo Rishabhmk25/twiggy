@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main, hardening]
+  pull_request:
+
+jobs:
+  backend-and-evals:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --no-deps -r requirements.lock
+          pip install --no-deps -e .
+
+      - name: Run pytest
+        run: pytest -q
+
+      - name: Run deterministic eval harness
+        run: python -m evals.run_evals --mode deterministic --output /tmp/eval_report.json
