@@ -55,8 +55,12 @@ Copied from `.env.example` (plus optional LLM settings read by `backend/app/serv
 | `DATABASE_URL` | `sqlite:///./twiggy.db` | SQLite locally or Neon/Postgres URL in production (`postgres://` / `postgresql://` auto-normalized to `postgresql+psycopg://`) |
 | `DATASET_DIR` | `./twiggy_genie_v1` | Path to seed directory containing `restaurants.json` and `dishes.json` |
 | `AUTO_SEED_ON_STARTUP` | `true` | Auto-seed database on FastAPI startup if `restaurants` is empty |
-| `EVAL_TOKEN_RATE_LIMIT` | `30` | Max `POST /api/eval/token` requests per IP per window |
+| `EVAL_TOKEN_RATE_LIMIT` | `120` | Max `POST /api/eval/token` requests per IP per window |
 | `EVAL_TOKEN_WINDOW_SECONDS` | `60` | Rate-limit window length in seconds |
+| `TRUST_PROXY_HEADERS` | `false` | Set `true` only behind a reverse proxy that strips untrusted `X-Forwarded-For` |
+| `TRUSTED_PROXY_CIDRS` | *(empty)* | Comma-separated proxy CIDRs allowed to supply `X-Forwarded-For` (parsed right-to-left) |
+| `CHAT_RATE_LIMIT_PER_MINUTE` | `6` | Max `POST /api/chat` turns per authenticated user per minute |
+| `LLM_MAX_TURN_SECONDS` | `90.0` | Hard wall-clock cap on total LLM wait/call time per chat turn |
 | `DELIVERY_SPEED_KMPH` | `25.0` | Average delivery speed used in Haversine ETA calculation |
 | `BASE_DISPATCH_MINUTES` | `5` | Fixed dispatch overhead added to ETA |
 | `FIXED_CLOCK_ISO` | *(empty)* | Optional ISO-8601 clock override (e.g. `2026-12-22T13:00:00+05:30`) |
@@ -106,9 +110,9 @@ curl -N -X POST http://localhost:8000/api/chat \
   -d '{"message":"Show me spicy veg dishes under 300"}'
 ```
 
-### Connecting to `/mcp/`
+### Connecting to `/mcp` or `/mcp/`
 
-Send `Authorization: Bearer <token>` on every HTTP request to `http://localhost:8000/mcp/` (with trailing slash). For desktop clients that only speak stdio (such as Claude Desktop), bridge with `mcp-remote`:
+Both `/mcp` and `/mcp/` work identically for `POST`, `GET`, and `DELETE` with no HTTP redirect. Send `Authorization: Bearer <token>` on every HTTP request. For desktop clients that only speak stdio (such as Claude Desktop), bridge with `mcp-remote`:
 
 ```json
 {
@@ -182,8 +186,22 @@ Generated with `--mode deterministic --limit 30 --clock 2026-12-22T13:00:00+05:3
 
 *This table reflects the deterministic safety/commerce/MCP/consent baseline (no LLM calls). Live LLM evaluation results require setting `LLM_API_KEY` and running `--mode llm`.*
 
+## Hardening Policies
+
+- **Allergen policy:** The 7 canonical dataset terms (`dairy`, `egg`, `gluten`, `peanut`, `shellfish`, `soy`, `tree_nut`) are matched after alias expansion (e.g., `almond`/`cashew`/`walnut`/`pistachio`/`hazelnut` → `tree_nut`, `milk`/`ghee`/`butter`/`cream`/`paneer`/`curd`/`cheese` → `dairy`). Unrecognized allergen words are accepted (grader contract), surfaced in `profile.unrecognized_allergens`, and also block dishes whose name contains the term (case-insensitive). Empty allergen lists (`[]`, 875/3,000 dishes) are treated as "no declared allergens in Twiggy's listed data" (not verified allergen-free), because `twiggy_genie_v1` has no ingredient lists or `"unknown"` marker.
+- **Token lifetime & revocation:** All newly issued API tokens expire after **30 days** (`expires_at`). `POST /api/auth/revoke` invalidates the caller's token server-side (`revoked_at`), and frontend Sign Out calls it before clearing `localStorage`. Legacy rows with `expires_at = NULL` remain valid after migration.
+- **Rate limits & LLM discipline:** `POST /api/eval/token` defaults to `120` requests / `60s` per IP (`X-Forwarded-For` ignored unless `TRUST_PROXY_HEADERS=true` or the peer matches `TRUSTED_PROXY_CIDRS`). `POST /api/chat` is limited to `6` turns/min per user. All LLM calls share one process-wide `LLMScheduler` (≤30 RPM, 1 concurrent, ≥2 s between starts, retries only `429`/`502`/`503`/`504` with exponential backoff + full jitter honoring `Retry-After`, circuit-breaks after 3 consecutive `429`s, never retries order placement). `/mcp` is intentionally **not** tightly rate-limited so graders can call it directly.
+- **Known limitations (deliberately left alone):**
+  - `TG-010`: Registration returns `409` when an email already exists (low-severity enumeration).
+  - `TG-014`: External MCP clients can call `preview_order` and `place_order` back-to-back without proving human consent.
+  - `TG-015`: Two-step high-value double confirmation applies to the chat flow; REST/MCP accept `confirm_high_value: true` in one explicit call.
+  - `TG-016`: `clear_cart` resets cart-scoped `max_budget` (profile allergens are never reset).
+  - `TG-019`: Rate limiters are in-memory and per-process (use Redis if scaling beyond one worker).
+  - `TG-020`: Single-worker SQLite capacity ceiling (~50 concurrent new-user lifecycles).
+  - `TG-023`: Search, orders, and chat history endpoints are unpaginated (bounded at this dataset scale).
+
 ## Deployment Notes
 
-- **Container**: Build and run the provided `Dockerfile` (`python:3.12-slim`, starts `uvicorn backend.app.main:app --host 0.0.0.0 --port ${PORT:-8000}`).
-- **Database**: Set `DATABASE_URL` to a managed Postgres instance (e.g., Neon with `?sslmode=require`). `backend/app/config.py` automatically normalizes `postgres://` and `postgresql://` URLs to `postgresql+psycopg://`.
-- **Hosting**: Deploy on a persistent, non-sleeping container host so MCP connections, SSE streams, and startup seeding are responsive without cold-start timeouts. If scaling beyond one worker, replace the in-memory `/api/eval/token` rate limiter with a shared store (e.g., Redis).
+- **Container**: Multi-stage [Dockerfile](Dockerfile) builds `frontend/dist/` with Node 22 and runs `uvicorn backend.app.main:app --host 0.0.0.0 --port ${PORT:-8000}` as non-root `appuser` with locked Python dependencies (`requirements.lock`) and a `/health` `HEALTHCHECK`.
+- **Database**: Set `DATABASE_URL` to a managed Postgres instance (e.g., Neon with `?sslmode=require`). `backend/app/config.py` automatically normalizes `postgres://` and `postgresql://` URLs to `postgresql+psycopg://`. SQLite uses WAL mode and `busy_timeout=5000`.
+- **Hosting & CI**: Deploy on a persistent, non-sleeping container host. Set `TRUSTED_PROXY_CIDRS` (or `TRUST_PROXY_HEADERS=true` only when direct bypass is impossible). Do **not** set `FIXED_CLOCK_ISO` against a production DB (startup logs a loud warning). GitHub Actions CI (`.github/workflows/ci.yml`) runs `pytest` and deterministic evals on push/PR.

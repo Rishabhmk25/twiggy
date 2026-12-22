@@ -167,10 +167,18 @@ Prompts are probabilistic and vulnerable to jailbreaks or prompt injection (like
 **How does Genie decide whether to ask a clarifying question or act?**
 The system prompt instructs Genie to search before asking, and only ask a single focused clarifying question when a wrong guess would materially change what the user gets (e.g., `"something nice"` or `"make it two"` with no context). Once the intent is concrete and safe matches exist, Genie calls `add_to_cart` and `preview_order`, then stops for explicit user confirmation.
 
-**What cannot be guaranteed in this system?**
-1. An external MCP client with a valid Bearer token can self-confirm by calling `preview_order` and `place_order` back-to-back without human consent.
-2. In-memory rate limiting on `/api/eval/token` (`backend/app/services/rate_limit.py`) is per-process and resets on restart (not shared across multiple workers).
-3. Data-quality blind spots: safety checks trust the `veg_type`, `jain_friendly`, and `allergens` labels in the database.
+**What cannot be guaranteed / known limitations:**
+1. An external MCP client with a valid Bearer token can self-confirm by calling `preview_order` and `place_order` back-to-back without human consent (`TG-014`).
+2. Rate limiters (`eval_token_limiter`, `chat_user_limiter`) and the in-process `LLMScheduler` are per-process and reset on restart (`TG-019`).
+3. Dataset blind spots: safety checks trust the `veg_type`, `jain_friendly`, and `allergens` labels in the database; 875/3,000 dishes have `allergens: []` with no ingredient list or `"unknown"` marker (`TG-002`).
+4. Deliberately left unchanged: `TG-010` (409 on duplicate registration), `TG-015` (chat-only two-step high-value ritual; REST/MCP accept `confirm_high_value=true` in one explicit call), `TG-016` (`clear_cart` resets cart `max_budget`), `TG-020` (single-worker SQLite capacity ceiling), and `TG-023` (unpaginated list/search endpoints).
+
+### 7. Token Lifecycle, Rate Limits, Observability & Security Headers
+- **Tokens (`TG-005`):** Newly issued tokens carry a 30-day `expires_at` and support server-side revocation (`revoked_at`) via `POST /api/auth/revoke` (called on frontend sign-out). Legacy rows with `expires_at IS NULL` keep working.
+- **Rate limits & proxy handling (`TG-006`, `TG-007`):** `POST /api/eval/token` defaults to `120/60s` per IP and ignores `X-Forwarded-For` unless `TRUST_PROXY_HEADERS=true` or the peer matches `TRUSTED_PROXY_CIDRS` (parsed right-to-left). `POST /api/chat` is limited to `6 turns/min` per user. `/mcp` is not tightly rate-limited so graders can call it directly.
+- **LLM scheduler (`TG-007`):** `backend/app/services/llm_scheduler.py` enforces ≤30 RPM, 1 concurrent request, ≥2 s between starts, retries only `429`/`502`/`503`/`504` with exponential backoff + full jitter honoring `Retry-After`, circuit-breaks after 3 consecutive `429`s, and caps total LLM time per turn (`LLM_MAX_TURN_SECONDS=90`).
+- **Audit logging & headers (`TG-009`, `TG-017`, `TG-022`):** `twiggy.audit` logs single-line JSON events (auth failures, safety rejections, confirmation use/rejection, order lifecycle, LLM HTTP status codes) while redacting keys, tokens, passwords, and prompts. Responses include `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, and `Referrer-Policy: strict-origin-when-cross-origin` (`/docs` stays enabled).
+- **MCP parity (`TG-012`, `TG-013`):** Bare `/mcp` is rewritten internally to `/mcp/` without redirect for `POST`/`GET`/`DELETE`. Guardrail rejections over MCP HTTP return `isError: true` with the structured error code preserved in both `content` and `structuredContent`.
 
 **What did the deterministic eval harness reveal?**
 Running `.venv/bin/python -m evals.run_evals --mode deterministic --output evals/latest_report.json` against the 30 dataset intents + 8 adversarial traps at `2026-12-22T13:00:00+05:30` produced **0 rule violations (38/38 passed)**. One concrete coverage observation: intents `15` (`chicken biryani for two` in Delhi), `20` (`a dessert under 150` in Mumbai with `tree_nut` allergen), and `29` (`chicken biryani for two` in Pune) returned `0` strictly safe matches under `open_now_only=True` with exact substring matching. The system stayed fail-closed rather than relaxing safety filters, which is the right safety behavior, though a live LLM assistant should proactively suggest close alternatives (e.g., different cuisine or slightly higher budget) instead of stopping at an empty list.
