@@ -443,5 +443,27 @@ def test_mcp_both_slash_and_no_slash_identical_no_redirect(monkeypatch, tmp_path
                     cart = _extract_tool_payload(_parse_mcp_json_response(r_cart))
                     assert cart["is_empty"] is True
 
+                    # TG-012: guardrail rejection over MCP HTTP must set isError: true
+                    # while preserving the structured error code in payload.
+                    r_err = await client.post(
+                        path,
+                        headers=headers,
+                        json={
+                            "jsonrpc": "2.0",
+                            "id": 4,
+                            "method": "tools/call",
+                            "params": {
+                                "name": "place_order",
+                                "arguments": {"confirmation_id": "fake-id-123"},
+                            },
+                        },
+                    )
+                    assert r_err.status_code == 200
+                    rpc_err = _parse_mcp_json_response(r_err)
+                    assert rpc_err.get("isError") is True
+                    err_payload = _extract_tool_payload(rpc_err)
+                    assert err_payload["error"] is True
+                    assert err_payload["code"] == "INVALID_CONFIRMATION"
+
     asyncio.run(_run())
     engine.dispose()

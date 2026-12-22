@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator, Callable
 from datetime import datetime
 from typing import Annotated, Any
 
+from mcp import types
 from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import Field
@@ -36,6 +37,10 @@ _session_factory_var: contextvars.ContextVar[Callable[[], Session] | None] = con
 # Optional fixed clock override for deterministic tests/evals.
 _now_override_var: contextvars.ContextVar[datetime | str | None] = contextvars.ContextVar(
     "twiggy_mcp_now_override", default=None
+)
+# True while servicing an HTTP JSON-RPC request via MCPBearerAuthMiddleware.
+_in_mcp_http: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "twiggy_mcp_in_http", default=False
 )
 
 # Keep backward-friendly alias for inspecting the authenticated ContextVar.
@@ -150,6 +155,12 @@ def _run_tool(
             "details": None,
         }
     _record_tool_call(name, args, result)
+    if result.get("error") and _in_mcp_http.get():
+        return types.CallToolResult(
+            is_error=True,
+            content=[types.TextContent(type="text", text=json.dumps(result))],
+            structured_content=result,
+        )  # type: ignore[return-value]
     return result
 
 
@@ -461,12 +472,14 @@ class MCPBearerAuthMiddleware:
             _ = profile
 
         auth_tok = _current_user.set((user_id, user_email))
+        http_tok = _in_mcp_http.set(True)
         sf_tok = _session_factory_var.set(self._session_factory) if self._session_factory is not None else None
         try:
             await self._app(scope, receive, send)
         finally:
             if sf_tok is not None:
                 _session_factory_var.reset(sf_tok)
+            _in_mcp_http.reset(http_tok)
             _current_user.reset(auth_tok)
 
 
