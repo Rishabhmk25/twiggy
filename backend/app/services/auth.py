@@ -5,7 +5,7 @@ from __future__ import annotations
 import secrets
 import unicodedata
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from sqlalchemy import select
@@ -23,6 +23,7 @@ from backend.app.services.security import (
 VALID_DIETS: frozenset[str] = frozenset({"veg", "egg", "nonveg", "jain"})
 MAX_ALLERGENS = 20
 MAX_ALLERGEN_LENGTH = 40
+TOKEN_TTL_DAYS = 30
 _UNSET: Any = object()
 
 
@@ -91,17 +92,42 @@ def normalize_allergens(allergens: list[str] | None) -> list[str]:
 
 
 def _issue_token(db: Session, user_id: str, label: str | None) -> str:
+    now = _utcnow()
     raw_token = generate_api_token()
     api_token = ApiToken(
         id=str(uuid.uuid4()),
         token_hash=hash_token(raw_token),
         user_id=user_id,
         label=label,
-        created_at=_utcnow(),
+        created_at=now,
+        expires_at=now + timedelta(days=TOKEN_TTL_DAYS),
+        revoked_at=None,
         last_used_at=None,
     )
     db.add(api_token)
     return raw_token
+
+
+def _ensure_utc(dt: datetime) -> datetime:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def revoke_token(db: Session, raw_token: str) -> bool:
+    """Revoke a bearer token by setting revoked_at. Returns True if a token was revoked."""
+    if not raw_token or not raw_token.strip():
+        return False
+    digest = hash_token(raw_token.strip())
+    token_row = db.execute(
+        select(ApiToken).where(ApiToken.token_hash == digest)
+    ).scalar_one_or_none()
+    if token_row is None:
+        return False
+    if token_row.revoked_at is None:
+        token_row.revoked_at = _utcnow()
+        db.commit()
+    return True
 
 
 def register_user(
@@ -197,13 +223,18 @@ def get_user_by_token(
     ).scalar_one_or_none()
     if token_row is None:
         return None
+    if token_row.revoked_at is not None:
+        return None
+    now = _utcnow()
+    if token_row.expires_at is not None and _ensure_utc(token_row.expires_at) <= now:
+        return None
 
     user = db.get(User, token_row.user_id)
     profile = db.get(Profile, token_row.user_id)
     if user is None or profile is None:
         return None
 
-    token_row.last_used_at = _utcnow()
+    token_row.last_used_at = now
     db.commit()
     return user, profile
 

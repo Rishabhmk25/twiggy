@@ -22,6 +22,7 @@ from backend.app.services.auth import (
     normalize_diet,
     normalize_email,
     register_user,
+    revoke_token,
     update_profile,
 )
 from backend.app.services.cities import normalize_city
@@ -301,6 +302,22 @@ def create_eval_token(
         user_id=user.id,
         profile=ProfileOut.model_validate(profile),
     )
+
+
+@router.post("/api/auth/revoke", status_code=status.HTTP_200_OK)
+def revoke_current_token(
+    authorization: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    raw_token = _extract_bearer_token(authorization)
+    if not raw_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing or invalid Authorization header.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    revoked = revoke_token(db, raw_token)
+    return {"revoked": revoked}
 
 
 @router.get(

@@ -150,6 +150,19 @@ export async function loginUser(payload: LoginPayload): Promise<AuthResponse> {
   );
 }
 
+export async function revokeCurrentToken(token: string | null): Promise<void> {
+  if (!token) return;
+  try {
+    await request<{ revoked: boolean }>(
+      "/api/auth/revoke",
+      { method: "POST" },
+      token,
+    );
+  } catch {
+    // Best-effort revocation; always finish client-side sign-out.
+  }
+}
+
 export async function fetchProfile(): Promise<Profile> {
   return request<Profile>("/api/profile");
 }

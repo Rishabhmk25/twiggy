@@ -1,6 +1,6 @@
 from collections.abc import Generator
 
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -78,8 +78,27 @@ def _dedupe_and_constrain_cart_items(eng: Engine) -> None:
         )
 
 
+def _migrate_api_tokens(eng: Engine) -> None:
+    """Idempotently add expires_at and revoked_at columns to existing api_tokens tables.
+
+    Compatible with both SQLite and PostgreSQL. Existing rows with NULL values
+    continue working without forced invalidation.
+    """
+    inspector = inspect(eng)
+    if "api_tokens" not in inspector.get_table_names():
+        return
+    cols = {c["name"] for c in inspector.get_columns("api_tokens")}
+    col_type = "DATETIME" if eng.dialect.name == "sqlite" else "TIMESTAMPTZ"
+    with eng.begin() as conn:
+        if "expires_at" not in cols:
+            conn.execute(text(f"ALTER TABLE api_tokens ADD COLUMN expires_at {col_type}"))
+        if "revoked_at" not in cols:
+            conn.execute(text(f"ALTER TABLE api_tokens ADD COLUMN revoked_at {col_type}"))
+
+
 def init_db() -> None:
     import backend.app.models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
     _dedupe_and_constrain_cart_items(engine)
+    _migrate_api_tokens(engine)

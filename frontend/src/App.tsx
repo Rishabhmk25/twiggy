@@ -14,6 +14,7 @@ import {
   formatINR,
   getStoredToken,
   previewCart,
+  revokeCurrentToken,
   setStoredToken,
   streamChat,
   updateCartItemQty,
@@ -170,6 +171,10 @@ export default function App() {
 
   const handleSignOut = useCallback(() => {
     abortRef.current?.abort();
+    const existingToken = getStoredToken();
+    if (existingToken) {
+      void revokeCurrentToken(existingToken);
+    }
     clearStoredToken();
     try {
       localStorage.removeItem(USER_LABEL_KEY);
