@@ -1,0 +1,501 @@
+import { useState } from "react";
+import {
+  canCancelStatus,
+  formatINR,
+  formatOrderStatus,
+} from "../api";
+import type { Cart, Order, OrderPreview } from "../types";
+import BrowseTab from "./BrowseTab";
+
+export type SideTab = "cart" | "orders" | "browse";
+
+interface CartOrdersPanelProps {
+  activeTab: SideTab;
+  onTabChange: (tab: SideTab) => void;
+  cart: Cart | null;
+  preview: OrderPreview | null;
+  orders: Order[];
+  cartLoading: boolean;
+  ordersLoading: boolean;
+  actionError: string | null;
+  actionNotice: string | null;
+  autoRefreshOrders: boolean;
+  onToggleAutoRefresh: () => void;
+  onUpdateQty: (dishId: string, quantity: number) => void;
+  onClearCart: () => void;
+  onPreviewOrder: () => void;
+  onDismissPreview: () => void;
+  onConfirmOrder: (confirmationId: string, confirmHighValue: boolean) => void;
+  onRefreshOrders: () => void;
+  onCancelOrder: (orderId: string) => void;
+  onCartChanged: () => void;
+}
+
+function formatTime(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+export default function CartOrdersPanel({
+  activeTab,
+  onTabChange,
+  cart,
+  preview,
+  orders,
+  cartLoading,
+  ordersLoading,
+  actionError,
+  actionNotice,
+  autoRefreshOrders,
+  onToggleAutoRefresh,
+  onUpdateQty,
+  onClearCart,
+  onPreviewOrder,
+  onDismissPreview,
+  onConfirmOrder,
+  onRefreshOrders,
+  onCancelOrder,
+  onCartChanged,
+}: CartOrdersPanelProps) {
+  const [highValueStepArmed, setHighValueStepArmed] = useState(false);
+  const [armedForId, setArmedForId] = useState<string | null>(null);
+
+  const itemCount =
+    cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+
+  const isHighValue = Boolean(
+    preview && (preview.is_high_value || preview.requires_high_value_confirm),
+  );
+
+  // Reset second-confirm step if preview ID changes
+  const effectiveArmed =
+    Boolean(preview) && highValueStepArmed && armedForId === preview?.confirmation_id;
+
+  function handleConfirmClick() {
+    if (!preview) return;
+    if (isHighValue && !effectiveArmed) {
+      setHighValueStepArmed(true);
+      setArmedForId(preview.confirmation_id);
+      return;
+    }
+    setHighValueStepArmed(false);
+    setArmedForId(null);
+    onConfirmOrder(preview.confirmation_id, isHighValue);
+  }
+
+  return (
+    <aside className="panel side-panel" aria-label="Cart, Preview, and Orders">
+      <div className="panel-header panel-header-tabs">
+        <div className="tabs" role="tablist" aria-label="Order workspace tabs">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "cart"}
+            className={`tab-btn ${activeTab === "cart" ? "tab-active" : ""}`}
+            onClick={() => onTabChange("cart")}
+          >
+            Cart {itemCount > 0 ? `(${itemCount})` : ""}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "orders"}
+            className={`tab-btn ${activeTab === "orders" ? "tab-active" : ""}`}
+            onClick={() => onTabChange("orders")}
+          >
+            Orders {orders.length > 0 ? `(${orders.length})` : ""}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "browse"}
+            className={`tab-btn ${activeTab === "browse" ? "tab-active" : ""}`}
+            onClick={() => onTabChange("browse")}
+          >
+            Browse
+          </button>
+        </div>
+      </div>
+
+      <div className="side-body">
+        {actionError && (
+          <div className="alert alert-error" role="alert">
+            {actionError}
+          </div>
+        )}
+        {actionNotice && (
+          <div className="alert alert-success" role="status">
+            {actionNotice}
+          </div>
+        )}
+
+        {activeTab === "cart" && (
+          <div className="cart-view">
+            {/* Active Order Preview Card */}
+            {preview && (
+              <div className={`preview-card ${isHighValue ? "preview-high-value" : ""}`}>
+                <div className="preview-header">
+                  <div>
+                    <span className="preview-eyebrow">
+                      Order Preview Ready
+                    </span>
+                    <h3>{preview.restaurant_name ?? "Your Order"}</h3>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-icon"
+                    onClick={() => {
+                      setHighValueStepArmed(false);
+                      setArmedForId(null);
+                      onDismissPreview();
+                    }}
+                    aria-label="Dismiss preview"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <ul className="preview-items">
+                  {preview.items.map((item, idx) => (
+                    <li key={item.dish_id ?? `${item.name}-${idx}`}>
+                      <span>
+                        {item.quantity} × {item.name}
+                      </span>
+                      <strong>
+                        {formatINR(item.line_total ?? item.price * item.quantity)}
+                      </strong>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="preview-meta">
+                  <div className="preview-total-row">
+                    <span>Total to pay</span>
+                    <strong>{formatINR(preview.total)}</strong>
+                  </div>
+                  {preview.eta_minutes != null && (
+                    <div className="preview-meta-row">
+                      <span>Estimated ETA</span>
+                      <span>{preview.eta_minutes} mins</span>
+                    </div>
+                  )}
+                  {preview.address && (
+                    <div className="preview-meta-row">
+                      <span>Delivery address</span>
+                      <span className="preview-addr">{preview.address}</span>
+                    </div>
+                  )}
+                  {preview.expires_at && (
+                    <div className="preview-meta-row">
+                      <span>Expires at</span>
+                      <span>{formatTime(preview.expires_at)}</span>
+                    </div>
+                  )}
+                </div>
+
+                {preview.warnings && preview.warnings.length > 0 && (
+                  <div className="preview-warnings">
+                    {preview.warnings.map((w, i) => (
+                      <div key={i} className="warning-line">
+                        ⚠ {w}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {isHighValue && (
+                  <div className="high-value-banner" role="alert">
+                    <strong>Second Confirm Required (&gt; ₹2,000)</strong>
+                    <p>
+                      This order exceeds ₹2,000. Review items and total carefully
+                      before giving final confirmation.
+                    </p>
+                  </div>
+                )}
+
+                <div className="preview-actions">
+                  {effectiveArmed ? (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() => {
+                          setHighValueStepArmed(false);
+                          setArmedForId(null);
+                        }}
+                      >
+                        Go Back
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-danger"
+                        onClick={handleConfirmClick}
+                      >
+                        Final Confirm ({formatINR(preview.total)})
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-block"
+                      onClick={handleConfirmClick}
+                    >
+                      {isHighValue
+                        ? "Continue to High-Value Confirm →"
+                        : `Confirm Order · ${formatINR(preview.total)}`}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Live Cart */}
+            {cartLoading && !cart ? (
+              <p className="empty-inline">Loading cart…</p>
+            ) : !cart || cart.is_empty || cart.items.length === 0 ? (
+              <div className="empty-state">
+                <div className="empty-state-icon" aria-hidden="true">
+                  🛒
+                </div>
+                <h3>Your cart is empty</h3>
+                <p>
+                  Ask Genie to add dishes for you, or pick items directly from
+                  the Browse tab.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => onTabChange("browse")}
+                >
+                  Browse menu
+                </button>
+              </div>
+            ) : (
+              <div className="cart-card">
+                <div className="cart-card-header">
+                  <div>
+                    <span className="muted-xs">Restaurant</span>
+                    <h3>{cart.restaurant_name ?? "Selected restaurant"}</h3>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={onClearCart}
+                    disabled={cartLoading}
+                  >
+                    Clear cart
+                  </button>
+                </div>
+
+                {(cart.max_budget != null || cart.extra_allergens.length > 0) && (
+                  <div className="cart-limits">
+                    {cart.max_budget != null && (
+                      <span className="limit-pill">
+                        Budget ≤ {formatINR(cart.max_budget)}
+                      </span>
+                    )}
+                    {cart.extra_allergens.map((a) => (
+                      <span key={a} className="limit-pill limit-pill-danger">
+                        No {a}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <ul className="cart-items">
+                  {cart.items.map((item) => (
+                    <li key={item.dish_id} className="cart-item-row">
+                      <div className="cart-item-info">
+                        <strong>{item.name}</strong>
+                        <span className="muted-sm">
+                          {formatINR(item.price)} each
+                        </span>
+                      </div>
+                      <div className="cart-item-controls">
+                        <div className="qty-stepper">
+                          <button
+                            type="button"
+                            className="qty-btn"
+                            aria-label={`Decrease quantity of ${item.name}`}
+                            onClick={() =>
+                              onUpdateQty(item.dish_id, item.quantity - 1)
+                            }
+                            disabled={cartLoading}
+                          >
+                            −
+                          </button>
+                          <span className="qty-val">{item.quantity}</span>
+                          <button
+                            type="button"
+                            className="qty-btn"
+                            aria-label={`Increase quantity of ${item.name}`}
+                            onClick={() =>
+                              onUpdateQty(item.dish_id, item.quantity + 1)
+                            }
+                            disabled={cartLoading}
+                          >
+                            +
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn-remove"
+                          title="Remove item"
+                          aria-label={`Remove ${item.name}`}
+                          onClick={() => onUpdateQty(item.dish_id, 0)}
+                          disabled={cartLoading}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="cart-summary">
+                  <div className="summary-row">
+                    <span>Subtotal</span>
+                    <span>{formatINR(cart.subtotal)}</span>
+                  </div>
+                  <div className="summary-row summary-total">
+                    <span>Total</span>
+                    <strong>{formatINR(cart.total)}</strong>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="btn btn-primary btn-block"
+                  onClick={onPreviewOrder}
+                  disabled={cartLoading}
+                >
+                  {cartLoading ? "Working…" : "Preview Order"}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === "orders" && (
+          <div className="orders-view">
+            <div className="orders-toolbar">
+              <label className="checkbox-inline">
+                <input
+                  type="checkbox"
+                  checked={autoRefreshOrders}
+                  onChange={onToggleAutoRefresh}
+                />
+                <span>Auto-refresh (10s)</span>
+              </label>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={onRefreshOrders}
+                disabled={ordersLoading}
+              >
+                {ordersLoading ? "Refreshing…" : "Refresh"}
+              </button>
+            </div>
+
+            {orders.length === 0 ? (
+              <div className="empty-state">
+                <div className="empty-state-icon" aria-hidden="true">
+                  🧾
+                </div>
+                <h3>No orders yet</h3>
+                <p>
+                  Once you confirm an order preview, live tracking statuses will
+                  appear here.
+                </p>
+              </div>
+            ) : (
+              <div className="orders-list">
+                {orders.map((order) => {
+                  const id = order.id || order.order_id || "";
+                  const statusUpper = String(order.status || "PLACED").toUpperCase();
+                  const cancellable =
+                    typeof order.can_cancel === "boolean"
+                      ? order.can_cancel
+                      : canCancelStatus(statusUpper);
+
+                  return (
+                    <article key={id} className="order-card">
+                      <div className="order-card-header">
+                        <div>
+                          <strong>
+                            {order.restaurant_name ?? `Order #${id.slice(0, 8)}`}
+                          </strong>
+                          <div className="muted-xs">
+                            #{id.slice(0, 8)}
+                            {order.created_at
+                              ? ` · ${formatTime(order.created_at)}`
+                              : ""}
+                          </div>
+                        </div>
+                        <span
+                          className={`order-status-badge order-status-${statusUpper.toLowerCase()}`}
+                        >
+                          {formatOrderStatus(statusUpper)}
+                        </span>
+                      </div>
+
+                      {order.items && order.items.length > 0 && (
+                        <ul className="order-items-list">
+                          {order.items.map((item, idx) => (
+                            <li key={item.dish_id ?? `${item.name}-${idx}`}>
+                              <span>
+                                {item.quantity} × {item.name}
+                              </span>
+                              <span>
+                                {formatINR(
+                                  item.line_total ?? item.price * item.quantity,
+                                )}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+
+                      <div className="order-card-footer">
+                        <div>
+                          <strong>{formatINR(order.total)}</strong>
+                          {order.eta_minutes != null &&
+                            statusUpper !== "DELIVERED" &&
+                            statusUpper !== "CANCELLED" && (
+                              <span className="muted-xs">
+                                {" "}
+                                · ETA {order.eta_minutes}m
+                              </span>
+                            )}
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-outline-danger btn-sm"
+                          disabled={!cancellable}
+                          title={
+                            cancellable
+                              ? "Cancel this order"
+                              : "Cannot cancel once preparing"
+                          }
+                          onClick={() => onCancelOrder(id)}
+                        >
+                          Cancel Order
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === "browse" && (
+          <BrowseTab onCartChanged={onCartChanged} />
+        )}
+      </div>
+    </aside>
+  );
+}
