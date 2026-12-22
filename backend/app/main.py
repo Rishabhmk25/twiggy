@@ -6,9 +6,12 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from backend.app.api.auth import router as auth_router
+from backend.app.api.chat import router as chat_router
+from backend.app.api.commerce import router as commerce_router
 from backend.app.api.search import router as search_router
 from backend.app.config import settings
 from backend.app.db import SessionLocal, init_db
+from backend.app.mcp_server import mcp_app, mcp_lifespan
 from backend.app.models import Restaurant
 from backend.app.seed import seed_database
 
@@ -20,7 +23,8 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
         with SessionLocal() as session:
             if session.query(Restaurant.id).first() is None:
                 seed_database(session, settings.dataset_dir)
-    yield
+    async with mcp_lifespan():
+        yield
 
 
 app = FastAPI(title="Twiggy Genie API", version="0.1.0", lifespan=lifespan)
@@ -33,6 +37,9 @@ def health() -> dict[str, str]:
 
 app.include_router(auth_router)
 app.include_router(search_router)
+app.include_router(commerce_router)
+app.include_router(chat_router)
+app.mount("/mcp", mcp_app)
 
 _frontend_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 if _frontend_dist.is_dir():
