@@ -14,6 +14,7 @@ from fastapi import FastAPI
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
+from backend.app.config import settings
 from backend.app.db import Base
 from backend.app.mcp_server import (
     add_to_cart as add_to_cart_tool,
@@ -190,7 +191,11 @@ def test_auth_missing_and_invalid_token_rejected_401(mcp_db: sessionmaker[Sessio
     asyncio.run(_run())
 
 
-def test_two_tokens_see_separate_carts_over_http(mcp_db: sessionmaker[Session]):
+def test_two_tokens_see_separate_carts_over_http(
+    mcp_db: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setattr(settings, "fixed_clock_iso", OPEN_TIME_IST.isoformat())
     _, _, token_a = _create_user(mcp_db)
     _, _, token_b = _create_user(mcp_db)
     _, dish_id, _ = _find_open_safe_dish(mcp_db)
