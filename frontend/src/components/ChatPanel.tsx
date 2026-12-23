@@ -14,7 +14,7 @@ import {
   Copy,
   Mic,
   MicOff,
-  Sparkles,
+  UtensilsCrossed,
 } from "lucide-react";
 import { addCartItem, formatINR } from "../api";
 import { formatAllergenLabel, type ChatMessage, type ToolTrace } from "../types";
@@ -552,7 +552,7 @@ export default function ChatPanel({
     <section className="chat-workspace" aria-label="Twiggy Genie chat">
       <div className="chat-topbar">
         <div className="chat-topbar-left">
-          <Sparkles size={16} strokeWidth={2} style={{ color: "var(--accent)" }} aria-hidden="true" />
+          <UtensilsCrossed size={16} strokeWidth={1.65} style={{ color: "var(--muted)" }} aria-hidden="true" />
           <span className="chat-topbar-title">Genie</span>
           <span className={`chat-live-pill ${streaming ? "is-streaming" : ""}`}>
             <span className="chat-live-dot" aria-hidden="true" />
@@ -602,15 +602,11 @@ export default function ChatPanel({
       >
         {messages.length === 0 ? (
           <div className="welcome-stage">
-            <div className="welcome-plate" aria-hidden="true">
-              <span>{city}</span>
-              <span className="welcome-plate-dot">·</span>
-              <span className="capitalize">{diet} safe</span>
-            </div>
-            <h1 className="welcome-headline">Craving something good?</h1>
+            <h1 className="welcome-headline">What are you eating today?</h1>
             <p className="welcome-copy">
-              Tell Genie what you&apos;re in the mood for. I&apos;ll find something
-              you&apos;ll love — and never place an order until you confirm.
+              Tell Genie what you want in {city}. It filters for {diet} safety,
+              builds your cart, and waits for your confirmation before placing
+              any order.
             </p>
             <div className="prompt-chips">
               {starterPrompts.map((prompt) => (
@@ -660,8 +656,11 @@ export default function ChatPanel({
 
                   {recs.length > 0 && (
                     <div className="inline-rec-grid" aria-label="Matching dishes">
-                      {recs.map((dish) => (
-                        <div key={dish.id} className="inline-rec-card">
+                      {recs.map((dish, idx) => (
+                        <div
+                          key={dish.id}
+                          className={`inline-rec-card ${idx === 0 ? "inline-rec-featured" : ""}`}
+                        >
                           <div className="inline-rec-top">
                             <DietMark vegType={dish.veg_type} size={13} />
                             <strong>{dish.name}</strong>

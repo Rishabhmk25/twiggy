@@ -154,7 +154,7 @@ export default function Sidebar({
             onClick={() => go("chat")}
           >
             <MessageSquare size={17} strokeWidth={1.75} aria-hidden="true" />
-            <span>Genie chat</span>
+            <span>Chat</span>
           </button>
 
           <button
@@ -164,7 +164,7 @@ export default function Sidebar({
             onClick={() => go("explore")}
           >
             <UtensilsCrossed size={17} strokeWidth={1.75} aria-hidden="true" />
-            <span>Explore restaurants</span>
+            <span>Explore</span>
           </button>
 
           <button
@@ -174,18 +174,8 @@ export default function Sidebar({
             onClick={() => go("orders")}
           >
             <Receipt size={17} strokeWidth={1.75} aria-hidden="true" />
-            <span>Your orders</span>
+            <span>Orders</span>
             {orderCount > 0 && <span className="nav-count">{orderCount}</span>}
-          </button>
-
-          <button
-            type="button"
-            className={`nav-item ${activeView === "preferences" ? "nav-item-active" : ""}`}
-            aria-current={activeView === "preferences" ? "page" : undefined}
-            onClick={() => go("preferences")}
-          >
-            <SlidersHorizontal size={17} strokeWidth={1.75} aria-hidden="true" />
-            <span>Saved preferences</span>
           </button>
         </nav>
 
@@ -195,6 +185,16 @@ export default function Sidebar({
               <DietMark vegType={profile.diet} size={13} />
               <span className="sidebar-city">{profile.city}</span>
               <span className="sidebar-diet-label">{profile.diet}</span>
+              <button
+                type="button"
+                className={`sidebar-prefs-btn ${activeView === "preferences" ? "is-active" : ""}`}
+                onClick={() => go("preferences")}
+                aria-label="Saved preferences"
+                aria-current={activeView === "preferences" ? "page" : undefined}
+                title="Saved preferences"
+              >
+                <SlidersHorizontal size={14} strokeWidth={1.85} aria-hidden="true" />
+              </button>
             </div>
             <div className="sidebar-profile-meta">
               {profile.allergens.length > 0

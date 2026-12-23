@@ -3,6 +3,7 @@ import { ShoppingBag, X } from "lucide-react";
 import { formatINR } from "../api";
 import { formatAllergenLabel, type Cart, type OrderPreview, type Profile } from "../types";
 import DietMark from "./DietMark";
+import HoldToConfirmButton from "./HoldToConfirmButton";
 
 interface CartDrawerProps {
   cart: Cart | null;
@@ -317,20 +318,20 @@ export default function CartDrawer({
                     Refresh preview
                   </button>
                 ) : (
-                  <button
-                    type="button"
+                  <HoldToConfirmButton
                     className={`btn ${isHighValue ? "btn-danger" : "btn-primary"} btn-block`}
                     disabled={cartLoading || (isHighValue && !effectiveChecked)}
-                    onClick={() => {
+                    label={
+                      isHighValue
+                        ? `Hold to confirm high-value · ${formatINR(preview.total)}`
+                        : `Hold to confirm order · ${formatINR(preview.total)}`
+                    }
+                    onConfirm={() => {
                       setHighValueChecked(false);
                       setCheckedForId(null);
                       onConfirmOrder(preview.confirmation_id, isHighValue);
                     }}
-                  >
-                    {isHighValue
-                      ? `Confirm high-value order · ${formatINR(preview.total)}`
-                      : `Confirm order · ${formatINR(preview.total)}`}
-                  </button>
+                  />
                 )}
 
                 <button

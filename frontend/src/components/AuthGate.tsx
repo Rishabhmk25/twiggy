@@ -162,25 +162,25 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
         </div>
 
         <div className="showcase-body">
-          <h1>Order food from any AI assistant, over MCP.</h1>
+          <h1>Order dinner through chat—without risking your diet.</h1>
           <p>
-            A calm, safety-first dining companion across 6 Indian cities.
-            Explore 120 kitchens and 3,000 dishes with diet, allergen, and
-            budget rules enforced in server code.
+            Twiggy Genie searches 120 kitchens and 3,000 dishes across 6 Indian
+            cities, blocks unsafe ingredients in server code, and never places
+            an order until you confirm.
           </p>
 
           <ul className="showcase-facts">
             <li>
-              <strong>Verified guardrails</strong>
-              <span>Strict veg, egg, Jain &amp; allergen filtering at every step</span>
+              <strong>Filtered before you see it</strong>
+              <span>Veg, egg, Jain, and allergen rules run on every search and cart edit</span>
             </li>
             <li>
-              <strong>You always confirm</strong>
-              <span>No silent orders — double confirmation above ₹2,000</span>
+              <strong>You press confirm</strong>
+              <span>AI prepares the cart; orders over ₹2,000 ask twice</span>
             </li>
             <li>
-              <strong>Open MCP endpoint</strong>
-              <span>Connect Claude, Cursor, or chat right here in Genie</span>
+              <strong>Works over MCP</strong>
+              <span>Connect Claude or Cursor to <code>/mcp</code> with your Bearer token</span>
             </li>
           </ul>
         </div>
@@ -329,7 +329,7 @@ export default function AuthGate({ onAuthenticated }: AuthGateProps) {
                 className="btn btn-primary btn-block btn-lg"
                 disabled={busy}
               >
-                {busy ? "Starting your session…" : "Start exploring with Genie →"}
+                {busy ? "Creating demo session…" : "Create demo session & open chat"}
               </button>
 
               <details className="auth-dev-note">
