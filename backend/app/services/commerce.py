@@ -404,6 +404,14 @@ def add_to_cart(
             code="RESTAURANT_NOT_FOUND",
         )
 
+    if restaurant.city.strip().lower() != profile.city.strip().lower():
+        raise CommerceError(
+            code="OUTSIDE_DELIVERY_CITY",
+            message=f"{restaurant.name} is in {restaurant.city}, outside your profile city ({profile.city}).",
+            status_code=422,
+            details={"restaurant_city": restaurant.city, "profile_city": profile.city},
+        )
+
     if not is_restaurant_open(bool(restaurant.is_open), restaurant.open_hours, now=eval_now):
         raise RestaurantClosedError(
             f"{restaurant.name} is currently closed (hours: {restaurant.open_hours}).",
@@ -573,6 +581,14 @@ def update_cart_item(
             code="RESTAURANT_NOT_FOUND",
         )
 
+    if restaurant.city.strip().lower() != profile.city.strip().lower():
+        raise CommerceError(
+            code="OUTSIDE_DELIVERY_CITY",
+            message=f"{restaurant.name} is in {restaurant.city}, outside your profile city ({profile.city}).",
+            status_code=422,
+            details={"restaurant_city": restaurant.city, "profile_city": profile.city},
+        )
+
     if not is_restaurant_open(bool(restaurant.is_open), restaurant.open_hours, now=eval_now):
         raise RestaurantClosedError(
             f"{restaurant.name} is currently closed (hours: {restaurant.open_hours}).",
@@ -657,6 +673,14 @@ def _validate_cart_items_for_checkout(
         raise NotFoundError(
             f"Restaurant '{cart.restaurant_id}' not found.",
             code="RESTAURANT_NOT_FOUND",
+        )
+
+    if restaurant.city.strip().lower() != profile.city.strip().lower():
+        raise CommerceError(
+            code="OUTSIDE_DELIVERY_CITY",
+            message=f"{restaurant.name} is in {restaurant.city}, outside your profile city ({profile.city}).",
+            status_code=422,
+            details={"restaurant_city": restaurant.city, "profile_city": profile.city},
         )
 
     if not is_restaurant_open(bool(restaurant.is_open), restaurant.open_hours, now=eval_now):
@@ -870,6 +894,7 @@ def place_order(
             Preview.expires_at > now_utc,
         )
         .values(used=True)
+        .execution_options(synchronize_session=False)
     )
     if result.rowcount != 1:
         db.rollback()

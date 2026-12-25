@@ -268,7 +268,7 @@ def test_one_restaurant_per_cart_and_clear_resets(db_session: Session, make_user
     add_to_cart(db_session, profile, "D0005", 1, now=fixed_now)  # R001
 
     with pytest.raises(CommerceError) as exc_info:
-        add_to_cart(db_session, profile, "D0027", 1, now=fixed_now)  # R002
+        add_to_cart(db_session, profile, "D0151", 1, now=fixed_now)  # R007 (Bengaluru)
     assert exc_info.value.code == "DIFFERENT_RESTAURANT"
     assert exc_info.value.status_code == 409
 
@@ -277,8 +277,8 @@ def test_one_restaurant_per_cart_and_clear_resets(db_session: Session, make_user
     assert cart["is_empty"] is True
     assert cart["restaurant_id"] is None
 
-    cart2 = add_to_cart(db_session, profile, "D0027", 1, now=fixed_now)
-    assert cart2["restaurant_id"] == "R002"
+    cart2 = add_to_cart(db_session, profile, "D0151", 1, now=fixed_now)
+    assert cart2["restaurant_id"] == "R007"
 
     cleared = clear_cart(db_session, profile, now=fixed_now)
     assert cleared["is_empty"] is True
@@ -386,6 +386,22 @@ def test_preview_claim_update_rejects_expired_preview_after_initial_check(
     with pytest.raises(InvalidConfirmationError):
         place_order(db_session, profile, cid, now=fixed_now)
     assert list_orders(db_session, profile, now=fixed_now) == []
+
+
+def test_cross_city_restaurant_refused(db_session: Session, make_user, fixed_now):
+    # D0114 is in Pune; user is in Bengaluru
+    _u, blr, _t = make_user(city="Bengaluru", diet="nonveg")
+    with pytest.raises(CommerceError) as exc_info:
+        add_to_cart(db_session, blr, "D0114", 1, now=fixed_now)
+    assert exc_info.value.code == "OUTSIDE_DELIVERY_CITY"
+
+    # Also enforced on preview/place if profile city changes after adding to cart.
+    add_to_cart(db_session, blr, "D0005", 1, now=fixed_now)
+    blr.city = "Delhi"
+    db_session.commit()
+    with pytest.raises(CommerceError) as exc_info2:
+        preview_order(db_session, blr, now=fixed_now)
+    assert exc_info2.value.code == "OUTSIDE_DELIVERY_CITY"
 
 
 def test_used_preview_cannot_be_reused(db_session: Session, make_user, fixed_now):
