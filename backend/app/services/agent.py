@@ -559,6 +559,12 @@ def _execute_tool(
             "message": f"Tool '{name}' is not available to the agent.",
         }
 
+    if not isinstance(args, dict):
+        return {
+            "error": "INVALID_ARGUMENTS",
+            "message": "Tool arguments must be a JSON object.",
+        }
+
     try:
         if name == "search_restaurants":
             results = search.search_restaurants(
@@ -644,7 +650,7 @@ def _execute_tool(
 
     except CommerceError as exc:
         return _error_dict(exc)
-    except (KeyError, TypeError, ValueError):
+    except (AttributeError, KeyError, TypeError, ValueError):
         return {"error": "INVALID_ARGUMENTS", "message": "Invalid tool arguments."}
 
     return {"error": "TOOL_NOT_ALLOWED", "message": f"Tool '{name}' is not available."}
@@ -696,8 +702,10 @@ def _call_openai_compatible(
 
 def _normalize_llm_response(raw: dict[str, Any]) -> tuple[str, list[dict[str, Any]]]:
     """Accept either a raw OpenAI completion dict or a simplified message dict."""
+    if not isinstance(raw, dict):
+        return "", []
     message = raw
-    if isinstance(raw, dict) and isinstance(raw.get("choices"), list) and raw["choices"]:
+    if isinstance(raw.get("choices"), list) and raw["choices"]:
         choice = raw["choices"][0]
         if isinstance(choice, dict) and isinstance(choice.get("message"), dict):
             message = choice["message"]
@@ -707,6 +715,8 @@ def _normalize_llm_response(raw: dict[str, Any]) -> tuple[str, list[dict[str, An
 
     normalized_calls: list[dict[str, Any]] = []
     raw_calls = message.get("tool_calls") or []
+    if not isinstance(raw_calls, list):
+        return text, []
     for idx, tc in enumerate(raw_calls):
         if not isinstance(tc, dict):
             continue
@@ -718,17 +728,34 @@ def _normalize_llm_response(raw: dict[str, Any]) -> tuple[str, list[dict[str, An
             name = tc.get("name", "")
             raw_args = tc.get("arguments", tc.get("args", {}))
 
+        args_error = False
         if isinstance(raw_args, str):
-            try:
-                args = json.loads(raw_args) if raw_args.strip() else {}
-            except json.JSONDecodeError:
-                args = {}
+            if not raw_args.strip():
+                args: dict[str, Any] = {}
+            else:
+                try:
+                    parsed = json.loads(raw_args)
+                except json.JSONDecodeError:
+                    args = {}
+                    args_error = True
+                else:
+                    if isinstance(parsed, dict):
+                        args = parsed
+                    else:
+                        args = {}
+                        args_error = True
         elif isinstance(raw_args, dict):
             args = raw_args
+        elif raw_args is None:
+            args = {}
         else:
             args = {}
+            args_error = True
 
-        normalized_calls.append({"id": call_id, "name": name, "arguments": args})
+        entry: dict[str, Any] = {"id": call_id, "name": name, "arguments": args}
+        if args_error:
+            entry["args_error"] = True
+        normalized_calls.append(entry)
 
     return text, normalized_calls
 
@@ -956,7 +983,13 @@ def run_agent_turn(
             tc_args = tc["arguments"]
 
             yield {"type": "tool_call", "name": tc_name, "args": tc_args}
-            result = _execute_tool(db, profile, tc_name, tc_args, now=eval_now)
+            if tc.get("args_error"):
+                result = {
+                    "error": "INVALID_ARGUMENTS",
+                    "message": "Invalid or non-object tool arguments.",
+                }
+            else:
+                result = _execute_tool(db, profile, tc_name, tc_args, now=eval_now)
             yield {"type": "tool_result", "name": tc_name, "result": result}
 
             if tc_name == "preview_order" and isinstance(result, dict) and "error" not in result:

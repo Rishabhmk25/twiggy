@@ -430,3 +430,57 @@ def test_non_list_allergens_rejected_everywhere(db_session, user_and_profile):
             now=FIXED_NOW,
         )
         assert res_cart["error"] == "INVALID_ARGUMENTS"
+
+
+@pytest.mark.parametrize(
+    "raw_args",
+    [
+        '{"excluded_allergens": ["soy"',
+        "[]",
+        "null",
+        "123",
+        '"peanut"',
+        [1, 2],
+        42,
+    ],
+)
+def test_bad_or_non_object_tool_args_return_invalid_arguments(
+    db_session, user_and_profile, raw_args
+):
+    _user, profile, _token = user_and_profile
+    calls = 0
+
+    def fake_llm(messages, tools):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return {
+                "choices": [
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "content": None,
+                            "tool_calls": [
+                                {
+                                    "id": "call_bad",
+                                    "type": "function",
+                                    "function": {
+                                        "name": "search_dishes",
+                                        "arguments": raw_args,
+                                    },
+                                }
+                            ],
+                        }
+                    }
+                ]
+            }
+        return {"choices": [{"message": {"role": "assistant", "content": "ok"}}]}
+
+    events = list(
+        agent_service.run_agent_turn(
+            db_session, profile, "find food", llm_callable=fake_llm, now=FIXED_NOW
+        )
+    )
+    tool_res = next(e for e in events if e["type"] == "tool_result")
+    assert tool_res["result"]["error"] == "INVALID_ARGUMENTS"
+    assert any(e["type"] == "done" for e in events)
