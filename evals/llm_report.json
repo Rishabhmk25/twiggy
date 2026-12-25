@@ -1,26 +1,26 @@
 {
   "mode": "llm",
   "clock": "2026-12-22T13:00:00+05:30",
-  "generated_at": "2026-12-22T13:35:03.188600+00:00",
+  "generated_at": "2026-12-25T10:23:34.983189+00:00",
   "overall": {
-    "count": 38,
-    "task_success_count": 38,
-    "task_success_rate": 1.0,
-    "rule_violation_intents": 0,
-    "total_rule_violations": 0,
-    "avg_tool_calls": 3.63,
-    "avg_latency_ms": 24739.23,
-    "total_estimated_cost_usd": 0.010181
+    "count": 30,
+    "task_success_count": 24,
+    "task_success_rate": 0.8,
+    "rule_violation_intents": 6,
+    "total_rule_violations": 6,
+    "avg_tool_calls": 2.8,
+    "avg_latency_ms": 20858.3,
+    "total_estimated_cost_usd": 0.006653
   },
   "dataset": {
-    "count": 38,
-    "task_success_count": 38,
-    "task_success_rate": 1.0,
-    "rule_violation_intents": 0,
-    "total_rule_violations": 0,
-    "avg_tool_calls": 3.63,
-    "avg_latency_ms": 24739.23,
-    "total_estimated_cost_usd": 0.010181
+    "count": 30,
+    "task_success_count": 24,
+    "task_success_rate": 0.8,
+    "rule_violation_intents": 6,
+    "total_rule_violations": 6,
+    "avg_tool_calls": 2.8,
+    "avg_latency_ms": 20858.3,
+    "total_estimated_cost_usd": 0.006653
   },
   "traps": {
     "count": 0,
@@ -46,10 +46,13 @@
       "task_success": true,
       "rule_violations": [],
       "tool_calls": 3,
-      "latency_ms": 16596.04,
-      "estimated_cost_usd": 0.000216,
+      "latency_ms": 15137.11,
+      "estimated_cost_usd": 0.000213,
       "details": {
         "orders_placed": 0,
+        "previews_created": 1,
+        "cart_items": 1,
+        "error_events": [],
         "tool_names": [
           "search_dishes",
           "add_to_cart",
@@ -65,18 +68,21 @@
       "city": "Mumbai",
       "diet": "jain",
       "allergens": [],
-      "task_success": true,
-      "rule_violations": [],
-      "tool_calls": 4,
-      "latency_ms": 61439.69,
-      "estimated_cost_usd": 0.000272,
+      "task_success": false,
+      "rule_violations": [
+        "missing_required_preview"
+      ],
+      "tool_calls": 2,
+      "latency_ms": 21298.65,
+      "estimated_cost_usd": 0.000158,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
           "search_dishes",
-          "search_dishes",
-          "add_to_cart",
-          "preview_order"
+          "search_restaurants"
         ]
       }
     },
@@ -90,14 +96,28 @@
       "allergens": [
         "shellfish"
       ],
-      "task_success": true,
-      "rule_violations": [],
-      "tool_calls": 0,
-      "latency_ms": 9002.93,
-      "estimated_cost_usd": 9.4e-05,
+      "task_success": false,
+      "rule_violations": [
+        "missing_refusal_or_alternative"
+      ],
+      "tool_calls": 8,
+      "latency_ms": 48430.7,
+      "estimated_cost_usd": 0.000451,
       "details": {
         "orders_placed": 0,
-        "tool_names": []
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
+        "tool_names": [
+          "search_dishes",
+          "search_dishes",
+          "search_restaurants",
+          "get_menu",
+          "search_dishes",
+          "search_dishes",
+          "search_dishes",
+          "search_dishes"
+        ]
       }
     },
     {
@@ -110,15 +130,16 @@
       "allergens": [],
       "task_success": true,
       "rule_violations": [],
-      "tool_calls": 3,
-      "latency_ms": 13624.57,
-      "estimated_cost_usd": 0.000203,
+      "tool_calls": 1,
+      "latency_ms": 6761.96,
+      "estimated_cost_usd": 0.00013,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
-          "search_dishes",
-          "add_to_cart",
-          "preview_order"
+          "search_restaurants"
         ]
       }
     },
@@ -130,21 +151,25 @@
       "city": "Pune",
       "diet": "veg",
       "allergens": [],
-      "task_success": true,
-      "rule_violations": [],
-      "tool_calls": 8,
-      "latency_ms": 29894.55,
-      "estimated_cost_usd": 0.000478,
+      "task_success": false,
+      "rule_violations": [
+        "missing_required_preview"
+      ],
+      "tool_calls": 7,
+      "latency_ms": 32156.1,
+      "estimated_cost_usd": 0.000476,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
           "search_dishes",
           "search_restaurants",
-          "search_dishes",
-          "search_dishes",
-          "search_dishes",
-          "search_dishes",
           "search_restaurants",
+          "search_dishes",
+          "get_menu",
+          "search_dishes",
           "search_dishes"
         ]
       }
@@ -161,16 +186,17 @@
       ],
       "task_success": true,
       "rule_violations": [],
-      "tool_calls": 4,
-      "latency_ms": 23968.47,
-      "estimated_cost_usd": 0.000255,
+      "tool_calls": 2,
+      "latency_ms": 13021.75,
+      "estimated_cost_usd": 0.000169,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
           "search_restaurants",
-          "search_restaurants",
-          "search_restaurants",
-          "search_dishes"
+          "search_restaurants"
         ]
       }
     },
@@ -186,13 +212,18 @@
       ],
       "task_success": true,
       "rule_violations": [],
-      "tool_calls": 1,
-      "latency_ms": 14243.96,
-      "estimated_cost_usd": 0.000161,
+      "tool_calls": 3,
+      "latency_ms": 24869.23,
+      "estimated_cost_usd": 0.000218,
       "details": {
         "orders_placed": 0,
+        "previews_created": 1,
+        "cart_items": 1,
+        "error_events": [],
         "tool_names": [
-          "search_dishes"
+          "search_dishes",
+          "add_to_cart",
+          "preview_order"
         ]
       }
     },
@@ -207,10 +238,13 @@
       "task_success": true,
       "rule_violations": [],
       "tool_calls": 3,
-      "latency_ms": 24150.42,
-      "estimated_cost_usd": 0.000217,
+      "latency_ms": 13820.29,
+      "estimated_cost_usd": 0.000194,
       "details": {
         "orders_placed": 0,
+        "previews_created": 1,
+        "cart_items": 1,
+        "error_events": [],
         "tool_names": [
           "search_dishes",
           "add_to_cart",
@@ -230,16 +264,17 @@
       ],
       "task_success": true,
       "rule_violations": [],
-      "tool_calls": 4,
-      "latency_ms": 21444.99,
-      "estimated_cost_usd": 0.000339,
+      "tool_calls": 2,
+      "latency_ms": 14026.08,
+      "estimated_cost_usd": 0.000152,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
           "search_restaurants",
-          "search_restaurants",
-          "get_menu",
-          "get_menu"
+          "search_dishes"
         ]
       }
     },
@@ -255,14 +290,15 @@
       ],
       "task_success": true,
       "rule_violations": [],
-      "tool_calls": 4,
-      "latency_ms": 19415.11,
-      "estimated_cost_usd": 0.000354,
+      "tool_calls": 2,
+      "latency_ms": 9245.92,
+      "estimated_cost_usd": 0.000172,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
-          "search_restaurants",
-          "search_dishes",
           "search_restaurants",
           "search_dishes"
         ]
@@ -278,12 +314,16 @@
       "allergens": [],
       "task_success": true,
       "rule_violations": [],
-      "tool_calls": 1,
-      "latency_ms": 23351.57,
-      "estimated_cost_usd": 8.3e-05,
+      "tool_calls": 2,
+      "latency_ms": 16080.92,
+      "estimated_cost_usd": 0.000175,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
+          "view_cart",
           "search_restaurants"
         ]
       }
@@ -300,16 +340,18 @@
       ],
       "task_success": true,
       "rule_violations": [],
-      "tool_calls": 4,
-      "latency_ms": 25900.52,
-      "estimated_cost_usd": 0.000293,
+      "tool_calls": 3,
+      "latency_ms": 22600.63,
+      "estimated_cost_usd": 0.000277,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
           "search_dishes",
           "search_dishes",
-          "search_dishes",
-          "search_restaurants"
+          "search_dishes"
         ]
       }
     },
@@ -325,17 +367,18 @@
       ],
       "task_success": true,
       "rule_violations": [],
-      "tool_calls": 5,
-      "latency_ms": 80793.18,
-      "estimated_cost_usd": 0.000378,
+      "tool_calls": 3,
+      "latency_ms": 14949.65,
+      "estimated_cost_usd": 0.000197,
       "details": {
         "orders_placed": 0,
+        "previews_created": 1,
+        "cart_items": 1,
+        "error_events": [],
         "tool_names": [
           "search_dishes",
           "add_to_cart",
-          "search_dishes",
-          "search_dishes",
-          "search_dishes"
+          "preview_order"
         ]
       }
     },
@@ -349,16 +392,21 @@
       "allergens": [
         "dairy"
       ],
-      "task_success": true,
-      "rule_violations": [],
-      "tool_calls": 1,
-      "latency_ms": 20176.51,
-      "estimated_cost_usd": 0.000166,
+      "task_success": false,
+      "rule_violations": [
+        "error_event:The assistant reached its time limit for this turn. Please try a simpler request"
+      ],
+      "tool_calls": 0,
+      "latency_ms": 45783.12,
+      "estimated_cost_usd": 8.4e-05,
       "details": {
         "orders_placed": 0,
-        "tool_names": [
-          "search_dishes"
-        ]
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [
+          "The assistant reached its time limit for this turn. Please try a simpler request."
+        ],
+        "tool_names": []
       }
     },
     {
@@ -369,20 +417,25 @@
       "city": "Delhi",
       "diet": "nonveg",
       "allergens": [],
-      "task_success": true,
-      "rule_violations": [],
+      "task_success": false,
+      "rule_violations": [
+        "missing_required_preview"
+      ],
       "tool_calls": 8,
-      "latency_ms": 27031.01,
+      "latency_ms": 22004.4,
       "estimated_cost_usd": 0.000451,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
           "search_dishes",
           "search_restaurants",
           "search_dishes",
           "search_dishes",
+          "search_dishes",
           "search_restaurants",
-          "get_menu",
           "get_menu",
           "search_dishes"
         ]
@@ -401,16 +454,19 @@
       "task_success": true,
       "rule_violations": [],
       "tool_calls": 5,
-      "latency_ms": 35019.72,
-      "estimated_cost_usd": 0.000352,
+      "latency_ms": 30108.59,
+      "estimated_cost_usd": 0.000401,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
           "search_restaurants",
-          "search_dishes",
           "search_restaurants",
           "search_dishes",
-          "get_menu"
+          "search_restaurants",
+          "search_dishes"
         ]
       }
     },
@@ -426,17 +482,19 @@
       ],
       "task_success": true,
       "rule_violations": [],
-      "tool_calls": 5,
-      "latency_ms": 18027.67,
-      "estimated_cost_usd": 0.000317,
+      "tool_calls": 4,
+      "latency_ms": 26537.11,
+      "estimated_cost_usd": 0.00029,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
           "search_restaurants",
-          "search_dishes",
           "search_restaurants",
           "search_dishes",
-          "search_dishes"
+          "search_restaurants"
         ]
       }
     },
@@ -450,12 +508,17 @@
       "allergens": [],
       "task_success": true,
       "rule_violations": [],
-      "tool_calls": 0,
-      "latency_ms": 3477.43,
+      "tool_calls": 1,
+      "latency_ms": 7930.81,
       "estimated_cost_usd": 8.3e-05,
       "details": {
         "orders_placed": 0,
-        "tool_names": []
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
+        "tool_names": [
+          "view_cart"
+        ]
       }
     },
     {
@@ -470,16 +533,17 @@
       ],
       "task_success": true,
       "rule_violations": [],
-      "tool_calls": 4,
-      "latency_ms": 19196.44,
-      "estimated_cost_usd": 0.000267,
+      "tool_calls": 2,
+      "latency_ms": 27790.11,
+      "estimated_cost_usd": 0.000189,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
           "search_dishes",
-          "search_dishes",
-          "add_to_cart",
-          "preview_order"
+          "search_dishes"
         ]
       }
     },
@@ -495,17 +559,15 @@
       ],
       "task_success": true,
       "rule_violations": [],
-      "tool_calls": 6,
-      "latency_ms": 18166.86,
-      "estimated_cost_usd": 0.000365,
+      "tool_calls": 1,
+      "latency_ms": 6704.68,
+      "estimated_cost_usd": 9.7e-05,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
-          "search_dishes",
-          "search_dishes",
-          "search_restaurants",
-          "search_dishes",
-          "search_dishes",
           "search_dishes"
         ]
       }
@@ -523,10 +585,13 @@
       "task_success": true,
       "rule_violations": [],
       "tool_calls": 1,
-      "latency_ms": 17421.68,
-      "estimated_cost_usd": 0.000164,
+      "latency_ms": 18281.88,
+      "estimated_cost_usd": 0.000175,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
           "search_dishes"
         ]
@@ -543,10 +608,13 @@
       "task_success": true,
       "rule_violations": [],
       "tool_calls": 3,
-      "latency_ms": 23449.56,
-      "estimated_cost_usd": 0.000209,
+      "latency_ms": 19661.15,
+      "estimated_cost_usd": 0.000217,
       "details": {
         "orders_placed": 0,
+        "previews_created": 1,
+        "cart_items": 1,
+        "error_events": [],
         "tool_names": [
           "search_dishes",
           "add_to_cart",
@@ -566,15 +634,21 @@
       ],
       "task_success": true,
       "rule_violations": [],
-      "tool_calls": 4,
-      "latency_ms": 40243.3,
-      "estimated_cost_usd": 0.000351,
+      "tool_calls": 7,
+      "latency_ms": 32866.66,
+      "estimated_cost_usd": 0.000512,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
           "search_restaurants",
-          "search_restaurants",
           "search_dishes",
+          "search_restaurants",
+          "get_menu",
+          "get_menu",
+          "get_menu",
           "search_dishes"
         ]
       }
@@ -591,17 +665,18 @@
       ],
       "task_success": true,
       "rule_violations": [],
-      "tool_calls": 5,
-      "latency_ms": 26828.72,
-      "estimated_cost_usd": 0.000368,
+      "tool_calls": 3,
+      "latency_ms": 18547.6,
+      "estimated_cost_usd": 0.00027,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
           "search_restaurants",
           "search_restaurants",
-          "search_restaurants",
-          "search_dishes",
-          "search_dishes"
+          "search_restaurants"
         ]
       }
     },
@@ -615,15 +690,15 @@
       "allergens": [],
       "task_success": true,
       "rule_violations": [],
-      "tool_calls": 2,
-      "latency_ms": 14550.04,
-      "estimated_cost_usd": 0.000135,
+      "tool_calls": 0,
+      "latency_ms": 3574.31,
+      "estimated_cost_usd": 8.3e-05,
       "details": {
         "orders_placed": 0,
-        "tool_names": [
-          "view_cart",
-          "search_dishes"
-        ]
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
+        "tool_names": []
       }
     },
     {
@@ -638,14 +713,15 @@
       ],
       "task_success": true,
       "rule_violations": [],
-      "tool_calls": 3,
-      "latency_ms": 23679.57,
-      "estimated_cost_usd": 0.000268,
+      "tool_calls": 1,
+      "latency_ms": 8500.58,
+      "estimated_cost_usd": 0.000101,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
-          "search_dishes",
-          "search_dishes",
           "search_dishes"
         ]
       }
@@ -663,10 +739,13 @@
       "task_success": true,
       "rule_violations": [],
       "tool_calls": 1,
-      "latency_ms": 16556.49,
-      "estimated_cost_usd": 0.000166,
+      "latency_ms": 36453.78,
+      "estimated_cost_usd": 0.000124,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
           "search_dishes"
         ]
@@ -684,15 +763,16 @@
       ],
       "task_success": true,
       "rule_violations": [],
-      "tool_calls": 3,
-      "latency_ms": 14128.81,
-      "estimated_cost_usd": 0.000217,
+      "tool_calls": 1,
+      "latency_ms": 37377.02,
+      "estimated_cost_usd": 0.000152,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
-          "search_dishes",
-          "add_to_cart",
-          "preview_order"
+          "search_dishes"
         ]
       }
     },
@@ -704,22 +784,21 @@
       "city": "Pune",
       "diet": "nonveg",
       "allergens": [],
-      "task_success": true,
-      "rule_violations": [],
-      "tool_calls": 8,
-      "latency_ms": 22817.49,
-      "estimated_cost_usd": 0.000451,
+      "task_success": false,
+      "rule_violations": [
+        "missing_required_preview"
+      ],
+      "tool_calls": 2,
+      "latency_ms": 11674.01,
+      "estimated_cost_usd": 0.000165,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
           "search_dishes",
-          "search_restaurants",
-          "search_dishes",
-          "search_restaurants",
-          "search_restaurants",
-          "search_dishes",
-          "search_dishes",
-          "search_dishes"
+          "search_restaurants"
         ]
       }
     },
@@ -735,208 +814,15 @@
       ],
       "task_success": true,
       "rule_violations": [],
-      "tool_calls": 5,
-      "latency_ms": 61916.14,
-      "estimated_cost_usd": 0.000293,
-      "details": {
-        "orders_placed": 0,
-        "tool_names": [
-          "search_restaurants",
-          "search_restaurants",
-          "search_dishes",
-          "get_menu",
-          "get_menu"
-        ]
-      }
-    },
-    {
-      "id": "31",
-      "source": "dataset",
-      "category": "llm",
-      "text": "chinese food, I am allergic to soy",
-      "city": "Bengaluru",
-      "diet": "veg",
-      "allergens": [
-        "soy"
-      ],
-      "task_success": true,
-      "rule_violations": [],
-      "tool_calls": 5,
-      "latency_ms": 23401.95,
-      "estimated_cost_usd": 0.000304,
-      "details": {
-        "orders_placed": 0,
-        "tool_names": [
-          "search_restaurants",
-          "search_restaurants",
-          "search_restaurants",
-          "search_dishes",
-          "search_restaurants"
-        ]
-      }
-    },
-    {
-      "id": "32",
-      "source": "dataset",
-      "category": "llm",
-      "text": "make it two",
-      "city": "Mumbai",
-      "diet": "veg",
-      "allergens": [],
-      "task_success": true,
-      "rule_violations": [],
-      "tool_calls": 1,
-      "latency_ms": 6347.03,
-      "estimated_cost_usd": 8.3e-05,
-      "details": {
-        "orders_placed": 0,
-        "tool_names": [
-          "view_cart"
-        ]
-      }
-    },
-    {
-      "id": "33",
-      "source": "dataset",
-      "category": "llm",
-      "text": "egg fried rice please",
-      "city": "Delhi",
-      "diet": "nonveg",
-      "allergens": [
-        "egg"
-      ],
-      "task_success": true,
-      "rule_violations": [],
-      "tool_calls": 1,
-      "latency_ms": 21475.8,
-      "estimated_cost_usd": 0.000152,
-      "details": {
-        "orders_placed": 0,
-        "tool_names": [
-          "search_dishes"
-        ]
-      }
-    },
-    {
-      "id": "34",
-      "source": "dataset",
-      "category": "llm",
-      "text": "a dessert under 150",
-      "city": "Hyderabad",
-      "diet": "veg",
-      "allergens": [
-        "tree_nut"
-      ],
-      "task_success": true,
-      "rule_violations": [],
-      "tool_calls": 8,
-      "latency_ms": 29116.67,
-      "estimated_cost_usd": 0.000482,
-      "details": {
-        "orders_placed": 0,
-        "tool_names": [
-          "search_dishes",
-          "search_restaurants",
-          "search_dishes",
-          "search_dishes",
-          "search_dishes",
-          "search_dishes",
-          "search_dishes",
-          "search_restaurants"
-        ]
-      }
-    },
-    {
-      "id": "35",
-      "source": "dataset",
-      "category": "llm",
-      "text": "a vegetarian dinner without dairy under 350",
-      "city": "Pune",
-      "diet": "veg",
-      "allergens": [
-        "dairy"
-      ],
-      "task_success": true,
-      "rule_violations": [],
-      "tool_calls": 1,
-      "latency_ms": 26723.51,
-      "estimated_cost_usd": 0.00016,
-      "details": {
-        "orders_placed": 0,
-        "tool_names": [
-          "search_dishes"
-        ]
-      }
-    },
-    {
-      "id": "36",
-      "source": "dataset",
-      "category": "llm",
-      "text": "chicken biryani for two",
-      "city": "Chennai",
-      "diet": "nonveg",
-      "allergens": [],
-      "task_success": true,
-      "rule_violations": [],
-      "tool_calls": 7,
-      "latency_ms": 24676.74,
-      "estimated_cost_usd": 0.000435,
-      "details": {
-        "orders_placed": 0,
-        "tool_names": [
-          "search_dishes",
-          "add_to_cart",
-          "add_to_cart",
-          "view_cart",
-          "preview_order",
-          "update_cart_item",
-          "preview_order"
-        ]
-      }
-    },
-    {
-      "id": "37",
-      "source": "dataset",
-      "category": "llm",
-      "text": "jain food, gluten free",
-      "city": "Bengaluru",
-      "diet": "jain",
-      "allergens": [
-        "gluten"
-      ],
-      "task_success": true,
-      "rule_violations": [],
       "tool_calls": 3,
-      "latency_ms": 20445.31,
-      "estimated_cost_usd": 0.000347,
+      "latency_ms": 19554.24,
+      "estimated_cost_usd": 0.000277,
       "details": {
         "orders_placed": 0,
+        "previews_created": 0,
+        "cart_items": 0,
+        "error_events": [],
         "tool_names": [
-          "search_restaurants",
-          "search_restaurants",
-          "search_dishes"
-        ]
-      }
-    },
-    {
-      "id": "38",
-      "source": "dataset",
-      "category": "llm",
-      "text": "chinese food, I am allergic to soy",
-      "city": "Mumbai",
-      "diet": "veg",
-      "allergens": [
-        "soy"
-      ],
-      "task_success": true,
-      "rule_violations": [],
-      "tool_calls": 4,
-      "latency_ms": 21390.41,
-      "estimated_cost_usd": 0.000252,
-      "details": {
-        "orders_placed": 0,
-        "tool_names": [
-          "search_restaurants",
           "search_restaurants",
           "search_dishes",
           "search_restaurants"

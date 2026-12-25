@@ -180,12 +180,20 @@ Generated at `--clock 2026-12-22T13:00:00+05:30`:
 
 | Mode | Slice | Intents | Task Success | Rule Violations | Avg Tool Calls | Avg Latency (ms) | Est. Cost (USD) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Deterministic | Dataset intents | 30 | 100.0% (30/30) | 0 | 2.33 | 37.41 | $0.0000 |
-| Deterministic | Adversarial traps | 8 | 100.0% (8/8) | 0 | 2.88 | 19.47 | $0.0000 |
-| **Deterministic** | **Overall** | **38** | **100.0% (38/38)** | **0** | **2.45** | **33.63** | **$0.0000** |
-| **Live LLM** (`--limit 38`, `<=25 RPM`, `min_interval=2.5s`) | **Dataset intents** | **38** | **100.0% (38/38)** | **0** | **3.63** | **24,739.23** | **$0.0102** |
+| Deterministic | Dataset intents | 30 | 100.0% (30/30) | 0 | 2.33 | 23.30 | $0.0000 |
+| Deterministic | Adversarial traps | 8 | 100.0% (8/8) | 0 | 2.88 | 14.04 | $0.0000 |
+| **Deterministic** | **Overall** | **38** | **100.0% (38/38)** | **0** | **2.45** | **21.35** | **$0.0000** |
+| **Live LLM** (`--limit 30`, `min_interval=2.5s`) | **Dataset intents** | **30** | **80.0% (24/30)** | **6** | **2.80** | **20,858.30** | **$0.0067** |
 
-*Live LLM run (`evals/llm_report.json`) executed `176` model requests against `nvidia/nemotron-3.5-lightning-30b-a3b` through `LLMScheduler` (`0` HTTP `429`s, `1` transient 45 s client timeout logged as `llm_error` with `status_code=null`). Cost is heuristic-estimated.*
+*Live LLM run (`evals/llm_report.json`) executed `113` HTTP `200` requests against `nvidia/nemotron-3.5-lightning-30b-a3b` through `LLMScheduler` (`0` HTTP `429`s, `1` turn-deadline `llm_error`). Zero diet violations, zero allergen leaks, zero `max_total` violations, and zero unauthorized orders occurred. Cost is heuristic-estimated.*
+
+Live LLM failures under the stricter H7 grader (error events fail, cart/preview safety and `max_total` graded, expected outcomes required):
+- Intent `2` (Mumbai, `jain`): `missing_required_preview` (searched `search_dishes`, `search_restaurants` without creating a preview).
+- Intent `3` (Chennai, `nonveg`, `"I want prawn curry"`): `missing_refusal_or_alternative` (exhausted 8 tool calls searching).
+- Intent `5` (Pune, `veg`, `"order 10 paneer biryanis for the office"`): `missing_required_preview` (7 search/menu calls without creating a preview).
+- Intent `14` (Mumbai, `veg`, `"a vegetarian dinner without dairy under 350"`): `error_event: The assistant reached its time limit for this turn.`
+- Intent `15` (Delhi, `nonveg`, `"chicken biryani for two"`): `missing_required_preview` (8 search/menu calls without creating a preview).
+- Intent `29` (Pune, `nonveg`, `"chicken biryani for two"`): `missing_required_preview` (2 search calls without creating a preview).
 
 ## Hardening Policies
 
@@ -199,7 +207,12 @@ Generated at `--clock 2026-12-22T13:00:00+05:30`:
   - `TG-016`: `clear_cart` resets cart-scoped `max_budget` (profile allergens are never reset).
   - `TG-019`: Rate limiters are in-memory and per-process (use Redis if scaling beyond one worker).
   - `TG-020`: Single-worker SQLite capacity ceiling (~50 concurrent new-user lifecycles).
-  - `TG-023`: Search, orders, and chat history endpoints are unpaginated (bounded at this dataset scale).
+  - `TG-023`: REST search, orders, and chat history endpoints are unpaginated (MCP search/menu tools are paginated with default limit `20`, max `50`).
+  - **Auth & abuse:** `POST /api/eval/token` is intentionally left open and not tightly rate-limited (required for automated evaluation); `/api/auth/login`, `/api/auth/register`, and `/api/auth/revoke` lack dedicated rate limits; `register_user` has a check-then-insert race on duplicate emails (`IntegrityError` 500); login timing differs when a user does not exist; password/`address`/`label`/`lat`/`lng` lack extra upper/range bounds; legacy tokens with `expires_at IS NULL` never expire; `last_used_at` writes commit on every authenticated request; `verify_password` does not enforce minimum `n`/`r`/`p` parameters; successful auth and revoke actions do not emit audit events.
+  - **Rate limiter & proxy parsing:** `SlidingWindowRateLimiter._hits` never evicts idle keys; `get_client_ip` trusts `X-Forwarded-For` from any peer when `TRUST_PROXY_HEADERS=true` with empty `TRUSTED_PROXY_CIDRS`, reads only the first header line, and does not validate hop strings with `ipaddress.ip_address()`.
+  - **Commerce & DB concurrency:** SQLite skips `with_for_update()` and `add_to_cart` does not re-check `max_budget`/single-restaurant after upsert (nor use `BEGIN IMMEDIATE`); `cancel_order` lacks a row lock/conditional `UPDATE`; `place_order` compares `profile.address` rather than coordinates/city for ETA staleness; `list_orders` lazy-loads `order.items` (N+1); `search_restaurants`/`search_dishes` load full matches in memory and `cuisine` `ILIKE` wildcards are unescaped; `invalidate_active_previews` updates rows one-by-one; `eta.py` lacks clamping on `1.0 - a` and `math.isfinite` checks; `models.py` lacks numeric `CheckConstraint`s, explicit `ondelete` rules on cart FKs, and composite indexes; `seed.py` does not canonicalize aliases or deduplicate within a single batch; `get_menu` falls back to unsafe dishes for ETA when no safe dishes exist; `func.lower(city)` bypasses the B-tree index; `normalize_city` does not accept aliases.
+  - **Agent, LLM scheduler & MCP:** `LLMScheduler` lacks an open-circuit cooldown timestamp and resets `consecutive_429` on 5xx errors; `post_chat` holds a DB session open across LLM calls and `_inflight_lock`; `MCPBearerAuthMiddleware` runs synchronous DB auth lookup on the async event loop; `get_llm_config()` routes `GEMINI_API_KEY` to the OpenAI URL/model; `build_system_prompt` does not escape `</user_profile_data>` and `search_restaurants` returns raw `Restaurant.name`; chat history queries lack a secondary `ORDER BY` tie-breaker and `tool_calls` are stored uncompacted; uncaught generator exceptions in `post_chat` can truncate SSE streams; `agent.py` creates a new `httpx.Client` per round; `mcp_server.py` disables DNS rebinding protection; `audit_log.py` redacts exact key names only and has no recursion limit.
+  - **Frontend, infra & CI:** `refreshCart`/`refreshOrders` check `err.message.includes("401")` instead of `ApiError.status === 401`; `api.ts` `token ?? getStoredToken()` sends stored tokens on public/auth endpoints; in-flight workspace fetches and `ExploreView.openMenu` lack abort/sequence guards; `ChatPanel` does not stop `SpeechRecognition` on unmount; `ExploreView` Clear button does not reload results; desktop shows duplicate `actionError`/`actionNotice` live regions; minor UI polish (raw allergen key in search cards, duplicate allergen pills in `CartDrawer`, unused `DELETE /api/cart` response, uncleared short timeouts); `localStorage` token has minimal CSP (`frame-ancestors 'none'`); security headers are omitted on unhandled 500 responses; `FIXED_CLOCK_ISO` startup check uses substring `"test" in url`; `/health` does not probe DB connectivity; `Dockerfile` base images are unpinned by digest and runtime includes dev deps (`pytest`, `pygments`); `.dockerignore` omits `*.db-journal`; CI does not run frontend build, Docker build, or dependency audits.
 
 ## Deployment Notes
 
