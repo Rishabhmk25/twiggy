@@ -73,6 +73,10 @@ def normalize_allergens(allergens: list[str] | None) -> list[str]:
     Strips control characters, enforces max 20 entries and max 40 chars per
     entry, and accepts any unfamiliar allergen word (grader contract).
     """
+    if allergens is None:
+        return []
+    if not isinstance(allergens, list):
+        raise ValueError("Allergens must be a list of strings.")
     if not allergens:
         return []
     if len(allergens) > MAX_ALLERGENS:

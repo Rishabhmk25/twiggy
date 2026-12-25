@@ -130,13 +130,17 @@ _ALLERGEN_ALIASES: dict[str, str] = {
 
 def get_unrecognized_allergens(items: Iterable[str] | None) -> list[str]:
     """Return deduplicated allergen terms that do not map to the 7 canonical terms."""
+    if items is None:
+        return []
+    if not isinstance(items, (list, tuple, set)):
+        raise ValueError("Allergens must be a list of strings.")
     if not items:
         return []
     seen: set[str] = set()
     unknown: list[str] = []
     for item in items:
         if not isinstance(item, str):
-            continue
+            raise ValueError("Allergen entries must be strings.")
         cleaned = _WHITESPACE_RE.sub(" ", item.strip().lower())
         if not cleaned:
             continue
@@ -158,14 +162,19 @@ def canonicalize_allergen(raw: str) -> str:
 
 
 def _normalize_allergens(items: Iterable[str] | None) -> set[str]:
+    if items is None:
+        return set()
+    if not isinstance(items, (list, tuple, set)):
+        raise ValueError("Allergens must be a list of strings.")
     if not items:
         return set()
     normalized: set[str] = set()
     for item in items:
-        if isinstance(item, str):
-            val = canonicalize_allergen(item)
-            if val:
-                normalized.add(val)
+        if not isinstance(item, str):
+            raise ValueError("Allergen entries must be strings.")
+        val = canonicalize_allergen(item)
+        if val:
+            normalized.add(val)
     return normalized
 
 

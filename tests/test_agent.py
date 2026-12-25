@@ -395,3 +395,38 @@ def test_chat_history_and_confirm_endpoints(client, db_session, user_and_profile
     assert del_resp.status_code == 200
     assert del_resp.json()["deleted"] == 1
     assert client.get("/api/chat/history", headers=headers).json() == []
+
+
+def test_non_list_allergens_rejected_everywhere(db_session, user_and_profile):
+    from backend.app.services import auth as auth_service
+    from backend.app.services import search as search_service
+
+    _user, profile, _token = user_and_profile
+
+    for bad in ("peanut", {"peanut": True}, 123, ["peanut", 42]):
+        with pytest.raises(ValueError):
+            auth_service.normalize_allergens(bad)  # type: ignore[arg-type]
+        with pytest.raises(ValueError):
+            search_service._normalize_allergens(bad)  # type: ignore[arg-type]
+        with pytest.raises(ValueError):
+            search_service.get_unrecognized_allergens(bad)  # type: ignore[arg-type]
+        with pytest.raises(commerce.CommerceError) as exc_info:
+            commerce.add_to_cart(db_session, profile, "D901", 1, extra_allergens=bad, now=FIXED_NOW)  # type: ignore[arg-type]
+        assert exc_info.value.code == "INVALID_ARGUMENTS"
+
+        res = agent_service._execute_tool(
+            db_session,
+            profile,
+            "search_dishes",
+            {"excluded_allergens": bad},
+            now=FIXED_NOW,
+        )
+        assert res["error"] == "INVALID_ARGUMENTS"
+        res_cart = agent_service._execute_tool(
+            db_session,
+            profile,
+            "add_to_cart",
+            {"dish_id": "D901", "extra_allergens": bad},
+            now=FIXED_NOW,
+        )
+        assert res_cart["error"] == "INVALID_ARGUMENTS"

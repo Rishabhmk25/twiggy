@@ -381,6 +381,15 @@ def add_to_cart(
     qty = _validate_positive_int(quantity, "quantity")
     if max_budget is not None:
         max_budget = _validate_positive_int(max_budget, "max_budget")
+    if extra_allergens is not None and (
+        not isinstance(extra_allergens, list)
+        or any(not isinstance(item, str) for item in extra_allergens)
+    ):
+        raise CommerceError(
+            code="INVALID_ARGUMENTS",
+            message="extra_allergens must be a list of strings.",
+            status_code=400,
+        )
 
     eval_now = get_now(now)
 

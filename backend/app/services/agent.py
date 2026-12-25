@@ -536,6 +536,14 @@ def _parse_agent_quantity(raw: Any, *, allow_zero: bool) -> int:
     return val
 
 
+def _parse_agent_allergens(value: Any) -> list[str] | None:
+    if value is None:
+        return None
+    if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
+        raise ValueError("Allergens must be a list of strings.")
+    return value
+
+
 def _execute_tool(
     db: Session,
     profile: Profile,
@@ -563,7 +571,7 @@ def _execute_tool(
                 max_price=args.get("max_price"),
                 min_rating=args.get("min_rating"),
                 max_eta=args.get("max_eta"),
-                excluded_allergens=args.get("excluded_allergens"),
+                excluded_allergens=_parse_agent_allergens(args.get("excluded_allergens")),
                 open_now_only=bool(args.get("open_now_only", False)),
                 now=now,
             )
@@ -581,7 +589,7 @@ def _execute_tool(
                 min_spice=args.get("min_spice"),
                 max_spice=args.get("max_spice"),
                 max_eta=args.get("max_eta"),
-                excluded_allergens=args.get("excluded_allergens"),
+                excluded_allergens=_parse_agent_allergens(args.get("excluded_allergens")),
                 open_now_only=bool(args.get("open_now_only", False)),
                 now=now,
             )
@@ -592,7 +600,7 @@ def _execute_tool(
                 db,
                 profile,
                 args["restaurant_id"],
-                excluded_allergens=args.get("excluded_allergens"),
+                excluded_allergens=_parse_agent_allergens(args.get("excluded_allergens")),
                 max_price=args.get("max_price"),
                 now=now,
             )
@@ -607,7 +615,7 @@ def _execute_tool(
                 profile,
                 args["dish_id"],
                 qty,
-                extra_allergens=args.get("extra_allergens"),
+                extra_allergens=_parse_agent_allergens(args.get("extra_allergens")),
                 max_budget=args.get("max_budget"),
                 now=now,
             )
