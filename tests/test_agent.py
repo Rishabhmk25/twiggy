@@ -618,3 +618,102 @@ def test_eval_refusal_normalizes_curly_apostrophe(db_session, monkeypatch):
     )
     assert res.task_success is True
     assert res.rule_violations == []
+
+
+def test_tool_cap_makes_final_summary_call_and_plain_fallback_on_failure(
+    db_session, user_and_profile
+):
+    _user, profile, _token = user_and_profile
+
+    # Case A: final no-tool summary call returns text
+    rounds_a = 0
+    seen_tools_on_wrap = None
+
+    def llm_with_summary(messages, tools):
+        nonlocal rounds_a, seen_tools_on_wrap
+        rounds_a += 1
+        if rounds_a <= 9:
+            return {
+                "choices": [
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "content": None,
+                            "tool_calls": [
+                                {
+                                    "id": f"c_{rounds_a}",
+                                    "type": "function",
+                                    "function": {
+                                        "name": "search_dishes",
+                                        "arguments": '{"query": "zzz"}',
+                                    },
+                                }
+                            ],
+                        }
+                    }
+                ]
+            }
+        seen_tools_on_wrap = tools
+        return {
+            "choices": [
+                {
+                    "message": {
+                        "role": "assistant",
+                        "content": "No biryani was found in Delhi; I can check other chicken dishes.",
+                    }
+                }
+            ]
+        }
+
+    events_a = list(
+        agent_service.run_agent_turn(
+            db_session, profile, "biryani", llm_callable=llm_with_summary, now=FIXED_NOW
+        )
+    )
+    done_a = next(e for e in events_a if e["type"] == "done")
+    assert seen_tools_on_wrap == []
+    assert "No biryani was found" in done_a["message"]
+    assert "ready to help with your order" not in done_a["message"].lower()
+
+    # Case B: final no-tool summary call fails -> plain fallback
+    rounds_b = 0
+
+    def llm_empty_then_fail(messages, tools):
+        nonlocal rounds_b
+        rounds_b += 1
+        if rounds_b <= 9:
+            return {
+                "choices": [
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "content": "",
+                            "tool_calls": (
+                                [
+                                    {
+                                        "id": f"d_{rounds_b}",
+                                        "type": "function",
+                                        "function": {
+                                            "name": "search_dishes",
+                                            "arguments": '{"query": "zzz"}',
+                                        },
+                                    }
+                                ]
+                                if rounds_b <= 8
+                                else []
+                            ),
+                        }
+                    }
+                ]
+            }
+        raise RuntimeError("boom")
+
+    events_b = list(
+        agent_service.run_agent_turn(
+            db_session, profile, "biryani", llm_callable=llm_empty_then_fail, now=FIXED_NOW
+        )
+    )
+    done_b = next(e for e in events_b if e["type"] == "done")
+    assert "couldn't complete that search" in done_b["message"].lower()
+    assert "narrow" in done_b["message"].lower()
+    assert "ready to help with your order" not in done_b["message"].lower()

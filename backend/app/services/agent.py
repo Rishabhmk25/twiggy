@@ -967,7 +967,12 @@ def run_agent_turn(
 
         text, tool_calls = _normalize_llm_response(raw_resp)
         if not tool_calls:
-            final_text = text or "I'm ready to help with your order."
+            if text.strip():
+                final_text = text
+            elif total_tool_calls >= MAX_TOOL_CALLS_PER_TURN:
+                final_text = ""  # trigger final no-tool summary call below
+            else:
+                final_text = "I'm ready to help with your order."
             break
 
         messages.append(_build_assistant_tool_call_msg(text, tool_calls))
@@ -1028,18 +1033,50 @@ def run_agent_turn(
             final_text = text
             break
     else:
-        final_text = (
-            f"I reached the maximum of {MAX_TOOL_CALLS_PER_TURN} steps for this turn. "
-            "Please let me know what you'd like to do next."
-        )
+        final_text = ""
 
-    if not final_text:
-        final_text = (
-            f"I reached the maximum of {MAX_TOOL_CALLS_PER_TURN} steps for this turn. "
-            "Please let me know what you'd like to do next."
-        )
+    _cap_fallback = (
+        "I couldn't complete that search within the step limit. "
+        "Please narrow your request (for example, a specific dish, cuisine, or budget) and I'll try again."
+    )
+    if not final_text.strip() and total_tool_calls >= MAX_TOOL_CALLS_PER_TURN:
+        if time.monotonic() < turn_deadline:
+            wrap_messages = messages + [
+                {
+                    "role": "user",
+                    "content": (
+                        "You have reached the tool-call limit for this turn. "
+                        "Do not call any tools. Summarize clearly what was found and what was not found."
+                    ),
+                }
+            ]
+            try:
+                if llm_callable is not None:
+                    wrap_resp = llm_callable(wrap_messages, [])
+                else:
+                    assert config is not None
+                    wrap_resp = _call_openai_compatible(
+                        wrap_messages,
+                        [],
+                        config,
+                        deadline=turn_deadline,
+                    )
+                wrap_text, _ = _normalize_llm_response(wrap_resp)
+                final_text = wrap_text.strip()
+            except Exception as exc:
+                log_event(
+                    "llm_error",
+                    user_id=user_id,
+                    stage="tool_cap_summary",
+                    exc_type=type(exc).__name__,
+                )
+                final_text = ""
+        if not final_text.strip():
+            final_text = _cap_fallback
+    elif not final_text.strip():
+        final_text = _cap_fallback
 
-    final_text = _strip_emojis(final_text) or "I'm ready to help with your order."
+    final_text = _strip_emojis(final_text) or _cap_fallback
     _save_chat_message(
         db,
         user_id,
