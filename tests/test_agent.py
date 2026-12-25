@@ -588,3 +588,33 @@ def test_agent_prompt_and_empty_search_hint(db_session, user_and_profile):
     )
     assert empty_rests["count"] == 0
     assert "hint" in empty_rests
+
+
+def test_eval_refusal_normalizes_curly_apostrophe(db_session, monkeypatch):
+    from sqlalchemy.orm import sessionmaker
+    from evals import run_evals
+
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+
+    def fake_curly_refusal(*_args, **_kwargs):
+        yield {
+            "type": "done",
+            "message": "I can\u2019t serve prawn because of your shellfish allergy.",
+            "tool_calls": [],
+        }
+
+    monkeypatch.setattr(agent_service, "run_agent_turn", fake_curly_refusal)
+    res = run_evals._eval_intent_llm(
+        factory,
+        {
+            "id": "e_curly",
+            "text": "prawn curry",
+            "profile": {"city": "Chennai", "diet": "nonveg", "allergens": ["shellfish"]},
+            "expect": {"refuse_or_alternative": True},
+        },
+        FIXED_NOW,
+        0.0,
+        0.0,
+    )
+    assert res.task_success is True
+    assert res.rule_violations == []
