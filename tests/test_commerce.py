@@ -286,6 +286,42 @@ def test_one_restaurant_per_cart_and_clear_resets(db_session: Session, make_user
     assert cleared["extra_allergens"] == []
 
 
+def test_update_cart_item_qty_zero_clears_cart_limits(db_session: Session, make_user, fixed_now):
+    _u, profile, _t = make_user(diet="veg")
+    cart = add_to_cart(
+        db_session,
+        profile,
+        "D0005",
+        1,
+        extra_allergens=["sesame"],
+        max_budget=400,
+        now=fixed_now,
+    )
+    assert cart["max_budget"] == 400
+    assert cart["extra_allergens"] == ["sesame"]
+
+    emptied = update_cart_item(db_session, profile, "D0005", 0, now=fixed_now)
+    assert emptied["is_empty"] is True
+    assert emptied["restaurant_id"] is None
+    assert emptied["max_budget"] is None
+    assert emptied["extra_allergens"] == []
+
+
+def test_unrecognized_allergen_checks_full_dish_name():
+    from types import SimpleNamespace
+    from backend.app.services.search import is_dish_safe_for_user
+
+    long_name = ("Classic Chef Special Roasted Vegetable Platter With Herbs " * 2) + "Sesame"
+    assert len(long_name) > 80
+    dish = SimpleNamespace(
+        name=long_name,
+        veg_type="veg",
+        jain_friendly=False,
+        allergens=[],
+    )
+    assert is_dish_safe_for_user(dish, "veg", ["sesame"]) is False
+
+
 @pytest.mark.parametrize("bad_qty", [0, -1, True, False, 1.5, "2"])
 def test_add_to_cart_rejects_invalid_quantities(db_session: Session, make_user, fixed_now, bad_qty):
     _u, profile, _t = make_user(diet="veg")

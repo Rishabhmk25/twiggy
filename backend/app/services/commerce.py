@@ -566,6 +566,8 @@ def update_cart_item(
         remaining = db.query(CartItem).filter(CartItem.cart_id == cart.id).count()
         if remaining == 0:
             cart.restaurant_id = None
+            cart.max_budget = None
+            cart.extra_allergens = []
         invalidate_active_previews(db, profile.user_id, now=eval_now)
         db.commit()
         return view_cart(db, profile, now=eval_now)

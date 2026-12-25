@@ -259,7 +259,8 @@ def is_dish_safe_for_user(
         # dishes whose name contains the term (case-insensitive).
         unrecognized = [term for term in excluded if term not in CANONICAL_ALLERGENS]
         if unrecognized:
-            dish_name_lower = sanitize_dish_name(getattr(dish, "name", "") or "").lower()
+            raw_name = getattr(dish, "name", "") or ""
+            dish_name_lower = sanitize_dish_name(raw_name, max_len=len(raw_name)).lower()
             for term in unrecognized:
                 if term and term in dish_name_lower:
                     return False
