@@ -568,3 +568,23 @@ def test_eval_intent_llm_fails_on_error_events_and_grades_cart_preview_outcomes(
     assert res_budget.task_success is False
     assert any(v.startswith("cart_exceeds_max_total:") for v in res_budget.rule_violations)
     assert any(v.startswith("preview_exceeds_max_total:") for v in res_budget.rule_violations)
+
+
+def test_agent_prompt_and_empty_search_hint(db_session, user_and_profile):
+    _user, profile, _token = user_and_profile
+    prompt = agent_service.build_system_prompt(profile, now=FIXED_NOW, store_status=(5, 10))
+    assert "BUDGET_EXCEEDED" in prompt
+    assert "never retry with a higher max_budget" in prompt.lower()
+    assert "do not repeat the same query" in prompt.lower()
+
+    empty_dishes = agent_service._execute_tool(
+        db_session, profile, "search_dishes", {"query": "zzzz_no_match"}, now=FIXED_NOW
+    )
+    assert empty_dishes["count"] == 0
+    assert "hint" in empty_dishes
+
+    empty_rests = agent_service._execute_tool(
+        db_session, profile, "search_restaurants", {"query": "zzzz_no_match"}, now=FIXED_NOW
+    )
+    assert empty_rests["count"] == 0
+    assert "hint" in empty_rests

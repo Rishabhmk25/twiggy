@@ -940,6 +940,15 @@ def _eval_intent_llm(
             "cart_items": cart_items_count,
             "error_events": error_events,
             "tool_names": [tc.get("name") for tc in tool_calls_recorded],
+            "reply_text": reply_text,
+            "tool_calls_detail": [
+                {
+                    "name": tc.get("name"),
+                    "args": tc.get("args"),
+                    "result": tc.get("result"),
+                }
+                for tc in tool_calls_recorded
+            ],
         },
     )
 
@@ -1012,6 +1021,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--intents", default=DEFAULT_INTENTS_PATH)
     parser.add_argument("--dataset-dir", default=DEFAULT_DATASET_DIR)
     parser.add_argument("--limit", type=int, default=30)
+    parser.add_argument("--ids", default=None, help="Optional comma-separated intent IDs to run (e.g. 2,3,5,15,29).")
     parser.add_argument("--clock", default=DEFAULT_CLOCK)
     parser.add_argument("--output", default=DEFAULT_OUTPUT_PATH)
     parser.add_argument("--min-interval", type=float, default=0.0, help="Minimum seconds between LLM requests, including within an intent (e.g. 1.6-5.0 for 40 RPM limits).")
@@ -1028,7 +1038,11 @@ def main(argv: list[str] | None = None) -> int:
 
     intents_path = Path(args.intents)
     all_intents = json.loads(intents_path.read_text(encoding="utf-8"))
-    selected_intents = all_intents[: max(0, args.limit)]
+    if args.ids:
+        wanted = {item.strip() for item in args.ids.split(",") if item.strip()}
+        selected_intents = [i for i in all_intents if str(i.get("id")) in wanted]
+    else:
+        selected_intents = all_intents[: max(0, args.limit)]
 
     paced_llm = (
         _make_paced_llm_callable(args.min_interval, max_rpm=25)
