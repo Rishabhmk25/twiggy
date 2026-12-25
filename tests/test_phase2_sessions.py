@@ -139,6 +139,22 @@ def test_legacy_null_expiry_token_still_works(auth_client: TestClient, auth_fact
     assert resp.status_code == 200
 
 
+def test_eval_token_accepts_budget_and_default_budget_alias(auth_client: TestClient):
+    r1 = auth_client.post(
+        "/api/eval/token",
+        json={"city": "Bengaluru", "diet": "veg", "allergens": [], "budget": 450},
+    )
+    assert r1.status_code == 201
+    assert r1.json()["profile"]["default_budget"] == 450
+
+    r2 = auth_client.post(
+        "/api/eval/token",
+        json={"city": "Bengaluru", "diet": "veg", "allergens": [], "default_budget": 600},
+    )
+    assert r2.status_code == 201
+    assert r2.json()["profile"]["default_budget"] == 600
+
+
 # --- TG-006: X-Forwarded-For trusted-proxy rate limiting ---
 
 

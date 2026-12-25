@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 
 from backend.app.db import get_db
@@ -124,10 +124,16 @@ class LoginRequest(BaseModel):
 
 
 class EvalTokenRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     city: str
     diet: str = "veg"
     allergens: list[str] = Field(default_factory=list)
-    default_budget: int | None = Field(default=None, gt=0)
+    default_budget: int | None = Field(
+        default=None,
+        gt=0,
+        validation_alias=AliasChoices("budget", "default_budget"),
+    )
     label: str = "eval"
 
     @field_validator("city")
