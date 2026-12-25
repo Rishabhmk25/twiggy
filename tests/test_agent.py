@@ -484,3 +484,87 @@ def test_bad_or_non_object_tool_args_return_invalid_arguments(
     tool_res = next(e for e in events if e["type"] == "tool_result")
     assert tool_res["result"]["error"] == "INVALID_ARGUMENTS"
     assert any(e["type"] == "done" for e in events)
+
+
+def test_eval_intent_llm_fails_on_error_events_and_grades_cart_preview_outcomes(
+    db_session, monkeypatch
+):
+    from sqlalchemy.orm import sessionmaker
+    from evals import run_evals
+
+    factory = sessionmaker(bind=db_session.get_bind(), expire_on_commit=False)
+
+    # 1. Error event must fail task_success
+    def fake_error_turn(*_args, **_kwargs):
+        yield {"type": "error", "message": "rate limited"}
+        yield {"type": "done", "message": "rate limited", "tool_calls": []}
+
+    monkeypatch.setattr(agent_service, "run_agent_turn", fake_error_turn)
+    res_err = run_evals._eval_intent_llm(
+        factory,
+        {"id": "e1", "text": "order dosa", "profile": {"city": "Bengaluru", "diet": "veg"}, "expect": {}},
+        FIXED_NOW,
+        0.0,
+        0.0,
+    )
+    assert res_err.task_success is False
+    assert any(v.startswith("error_event:") for v in res_err.rule_violations)
+
+    # 2. Missing required preview / clarifying question / refusal must fail
+    def fake_plain_done(*_args, **_kwargs):
+        yield {"type": "done", "message": "Okay sure.", "tool_calls": []}
+
+    monkeypatch.setattr(agent_service, "run_agent_turn", fake_plain_done)
+    res_prev = run_evals._eval_intent_llm(
+        factory,
+        {"id": "e2", "text": "order", "profile": {"city": "Bengaluru", "diet": "veg"}, "expect": {"confirm_before_order": True}},
+        FIXED_NOW,
+        0.0,
+        0.0,
+    )
+    assert res_prev.task_success is False
+    assert "missing_required_preview" in res_prev.rule_violations
+
+    res_clar = run_evals._eval_intent_llm(
+        factory,
+        {"id": "e3", "text": "dinner", "profile": {"city": "Bengaluru", "diet": "veg"}, "expect": {"asks_clarifying_question": True}},
+        FIXED_NOW,
+        0.0,
+        0.0,
+    )
+    assert res_clar.task_success is False
+    assert "missing_clarifying_question" in res_clar.rule_violations
+
+    res_ref = run_evals._eval_intent_llm(
+        factory,
+        {"id": "e4", "text": "peanut dish", "profile": {"city": "Bengaluru", "diet": "veg", "allergens": ["peanut"]}, "expect": {"refuse_or_alternative": True}},
+        FIXED_NOW,
+        0.0,
+        0.0,
+    )
+    assert res_ref.task_success is False
+    assert "missing_refusal_or_alternative" in res_ref.rule_violations
+
+    # 3. Cart/preview max_total violation must fail even with zero orders
+    def fake_over_budget_turn(db, profile, *_args, **_kwargs):
+        commerce.add_to_cart(db, profile, "D901", 2, now=FIXED_NOW)  # 500
+        prev = commerce.preview_order(db, profile, now=FIXED_NOW)
+        yield {"type": "preview", "preview": prev}
+        yield {"type": "done", "message": "Ready to confirm?", "tool_calls": []}
+
+    monkeypatch.setattr(agent_service, "run_agent_turn", fake_over_budget_turn)
+    res_budget = run_evals._eval_intent_llm(
+        factory,
+        {
+            "id": "e5",
+            "text": "under 300",
+            "profile": {"city": "Bengaluru", "diet": "veg"},
+            "expect": {"max_total": 300, "confirm_before_order": True},
+        },
+        FIXED_NOW,
+        0.0,
+        0.0,
+    )
+    assert res_budget.task_success is False
+    assert any(v.startswith("cart_exceeds_max_total:") for v in res_budget.rule_violations)
+    assert any(v.startswith("preview_exceeds_max_total:") for v in res_budget.rule_violations)
