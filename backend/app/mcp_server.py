@@ -192,6 +192,7 @@ def search_restaurants(
     max_eta: int | None = None,
     excluded_allergens: list[str] | None = None,
     open_now_only: bool = False,
+    limit: Annotated[int, Field(strict=True, ge=1, le=50)] = 20,
 ) -> dict[str, Any]:
     """Search restaurants matching filters with strict user diet and allergen safety."""
     args = {
@@ -204,9 +205,16 @@ def search_restaurants(
         "max_eta": max_eta,
         "excluded_allergens": excluded_allergens,
         "open_now_only": open_now_only,
+        "limit": limit,
     }
 
     def _call(db: Session, profile: Profile, now: datetime | str | None) -> dict[str, Any]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit > 50:
+            raise CommerceError(
+                code="INVALID_ARGUMENTS",
+                message="limit must be an integer between 1 and 50.",
+                status_code=400,
+            )
         results = search_service.search_restaurants(
             db,
             profile,
@@ -221,7 +229,9 @@ def search_restaurants(
             open_now_only=open_now_only,
             now=now,
         )
-        return {"results": results, "count": len(results)}
+        total_count = len(results)
+        page = results[:limit]
+        return {"results": page, "count": len(page), "total_count": total_count}
 
     return _run_tool("search_restaurants", args, _call)
 
@@ -238,6 +248,7 @@ def search_dishes(
     max_eta: int | None = None,
     excluded_allergens: list[str] | None = None,
     open_now_only: bool = False,
+    limit: Annotated[int, Field(strict=True, ge=1, le=50)] = 20,
 ) -> dict[str, Any]:
     """Search dishes directly across restaurants with strict user diet and allergen safety."""
     args = {
@@ -251,9 +262,16 @@ def search_dishes(
         "max_eta": max_eta,
         "excluded_allergens": excluded_allergens,
         "open_now_only": open_now_only,
+        "limit": limit,
     }
 
     def _call(db: Session, profile: Profile, now: datetime | str | None) -> dict[str, Any]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit > 50:
+            raise CommerceError(
+                code="INVALID_ARGUMENTS",
+                message="limit must be an integer between 1 and 50.",
+                status_code=400,
+            )
         results = search_service.search_dishes(
             db,
             profile,
@@ -269,7 +287,9 @@ def search_dishes(
             open_now_only=open_now_only,
             now=now,
         )
-        return {"results": results, "count": len(results)}
+        total_count = len(results)
+        page = results[:limit]
+        return {"results": page, "count": len(page), "total_count": total_count}
 
     return _run_tool("search_dishes", args, _call)
 
@@ -279,15 +299,23 @@ def get_menu(
     restaurant_id: str,
     excluded_allergens: list[str] | None = None,
     max_price: int | None = None,
+    limit: Annotated[int, Field(strict=True, ge=1, le=50)] = 20,
 ) -> dict[str, Any]:
     """Get a restaurant's diet-safe, allergen-safe menu without untrusted descriptions."""
     args = {
         "restaurant_id": restaurant_id,
         "excluded_allergens": excluded_allergens,
         "max_price": max_price,
+        "limit": limit,
     }
 
     def _call(db: Session, profile: Profile, now: datetime | str | None) -> dict[str, Any]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit > 50:
+            raise CommerceError(
+                code="INVALID_ARGUMENTS",
+                message="limit must be an integer between 1 and 50.",
+                status_code=400,
+            )
         menu = search_service.get_menu(
             db,
             profile,
@@ -301,7 +329,10 @@ def get_menu(
                 code="RESTAURANT_NOT_FOUND",
                 message=f"Restaurant '{restaurant_id}' not found.",
             )
-        return menu
+        dishes = list(menu.get("dishes") or [])
+        total_count = len(dishes)
+        page = dishes[:limit]
+        return {**menu, "dishes": page, "count": len(page), "total_count": total_count}
 
     return _run_tool("get_menu", args, _call)
 

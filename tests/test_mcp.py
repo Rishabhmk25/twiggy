@@ -472,3 +472,37 @@ def test_mcp_both_slash_and_no_slash_identical_no_redirect(monkeypatch, tmp_path
 
     asyncio.run(_run())
     engine.dispose()
+
+
+def test_mcp_search_and_menu_pagination_and_total_count(mcp_db):
+    from backend.app.mcp_server import (
+        auth_context,
+        get_menu as get_menu_tool,
+        search_dishes as search_dishes_tool,
+        search_restaurants as search_restaurants_tool,
+    )
+
+    user_a, profile_a, _tok = _create_user(mcp_db, city="Bengaluru", diet="nonveg")
+    with auth_context(user_a, profile_a, session_factory=mcp_db, now=OPEN_TIME_IST):
+        dishes_default = search_dishes_tool(city="Bengaluru")
+        assert dishes_default["count"] <= 20
+        assert dishes_default["total_count"] >= dishes_default["count"]
+
+        dishes_limited = search_dishes_tool(city="Bengaluru", limit=3)
+        assert dishes_limited["count"] == 3
+        assert dishes_limited["total_count"] == dishes_default["total_count"]
+
+        dishes_bad = search_dishes_tool(city="Bengaluru", limit=51)
+        assert dishes_bad["error"] is True
+        assert dishes_bad["code"] == "INVALID_ARGUMENTS"
+
+        rests = search_restaurants_tool(city="Bengaluru", limit=2)
+        assert rests["count"] <= 2
+        assert rests["total_count"] >= rests["count"]
+        assert search_restaurants_tool(city="Bengaluru", limit=0)["error"] is True
+
+        rest_id = rests["results"][0]["id"]
+        menu = get_menu_tool(rest_id, limit=2)
+        assert menu["count"] <= 2
+        assert menu["total_count"] >= menu["count"]
+        assert get_menu_tool(rest_id, limit=51)["error"] is True
