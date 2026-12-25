@@ -199,6 +199,15 @@ def _effective_allergens(
     )
 
 
+def _effective_cart_budget(profile: Profile, cart: Cart) -> int | None:
+    """Return the active hard budget limit for the cart (explicit cart limit overrides profile default)."""
+    if cart.max_budget is not None:
+        return int(cart.max_budget)
+    if profile.default_budget is not None:
+        return int(profile.default_budget)
+    return None
+
+
 def _persistable_extra_allergens(
     profile: Profile,
     cart: Cart,
@@ -344,6 +353,7 @@ def view_cart(
     )
     subtotal = sum(item["line_total"] for item in serialized_items)
 
+    effective_budget = _effective_cart_budget(profile, cart)
     return {
         "cart_id": cart.id,
         "restaurant_id": cart.restaurant_id,
@@ -351,7 +361,7 @@ def view_cart(
         "items": serialized_items,
         "subtotal": subtotal,
         "total": subtotal,
-        "max_budget": cart.max_budget,
+        "max_budget": effective_budget,
         "extra_allergens": sorted(_normalize_allergens(cart.extra_allergens)),
         "is_empty": len(serialized_items) == 0,
     }
@@ -430,9 +440,14 @@ def add_to_cart(
             },
         )
 
-    effective_budget = cart.max_budget
+    new_cart_max_budget = cart.max_budget
     if max_budget is not None:
-        effective_budget = max_budget if effective_budget is None else min(effective_budget, max_budget)
+        # First explicit max_budget for the current cart replaces profile.default_budget;
+        # subsequent explicit values on the same cart can only tighten it until cleared.
+        new_cart_max_budget = max_budget if cart.max_budget is None else min(cart.max_budget, max_budget)
+        effective_budget = new_cart_max_budget
+    else:
+        effective_budget = _effective_cart_budget(profile, cart)
 
     # Compute projected cart total
     current_total = 0
@@ -457,7 +472,7 @@ def add_to_cart(
 
     # Apply mutations
     cart.restaurant_id = dish.restaurant_id
-    cart.max_budget = effective_budget
+    cart.max_budget = new_cart_max_budget
     cart.extra_allergens = _persistable_extra_allergens(profile, cart, extra_allergens)
 
     if existing_item is not None:
@@ -581,10 +596,11 @@ def update_cart_item(
         ci_qty = qty if ci.dish_id == dish_id else int(ci.quantity)
         projected_total += int(d.price) * ci_qty
 
-    if cart.max_budget is not None and projected_total > cart.max_budget:
+    effective_budget = _effective_cart_budget(profile, cart)
+    if effective_budget is not None and projected_total > effective_budget:
         raise BudgetExceededError(
-            f"Projected cart total ₹{projected_total} exceeds your budget limit of ₹{cart.max_budget}.",
-            details={"projected_total": projected_total, "max_budget": cart.max_budget},
+            f"Projected cart total ₹{projected_total} exceeds your budget limit of ₹{effective_budget}.",
+            details={"projected_total": projected_total, "max_budget": effective_budget},
         )
 
     item.quantity = qty
@@ -662,10 +678,11 @@ def _validate_cart_items_for_checkout(
             )
         total += int(dish.price) * int(ci.quantity)
 
-    if cart.max_budget is not None and total > cart.max_budget:
+    effective_budget = _effective_cart_budget(profile, cart)
+    if effective_budget is not None and total > effective_budget:
         raise BudgetExceededError(
-            f"Cart total ₹{total} exceeds your budget limit of ₹{cart.max_budget}.",
-            details={"total": total, "max_budget": cart.max_budget},
+            f"Cart total ₹{total} exceeds your budget limit of ₹{effective_budget}.",
+            details={"total": total, "max_budget": effective_budget},
         )
 
     return restaurant, cart_items, dishes_by_id, total

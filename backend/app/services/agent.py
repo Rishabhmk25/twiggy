@@ -166,7 +166,11 @@ AGENT_TOOLS: list[dict[str, Any]] = [
                     "max_budget": {
                         "type": "integer",
                         "minimum": 1,
-                        "description": "Hard cart budget cap in INR.",
+                        "description": (
+                            "Hard cart budget cap in INR. Defaults to the user's profile budget; "
+                            "the first explicit max_budget for the current cart replaces it, and "
+                            "subsequent values can only tighten it until the cart is cleared."
+                        ),
                     },
                 },
                 "required": ["dish_id"],

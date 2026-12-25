@@ -34,7 +34,7 @@ All business and safety rules live once in a shared commerce service called iden
 - **Confirmed capabilities:**
   - Auth & profile management (`/api/auth/register`, `/api/auth/login`, `/api/profile`) plus rate-limited eval tokens (`/api/eval/token`) with city-centre coordinate fallback across 6 cities (`Bengaluru`, `Chennai`, `Delhi`, `Hyderabad`, `Mumbai`, `Pune`).
   - Fail-closed diet (`veg`, `egg`, `nonveg`, `jain`), allergen, and opening-hours filtering (`Asia/Kolkata`, including overnight `18:00-02:00` ranges and `is_open: false` rejections).
-  - One restaurant per cart; per-order hard cart `max_budget` (cannot be loosened once set) and soft `profile.default_budget` warning; cart-level `extra_allergens` only add to profile allergens.
+  - One restaurant per cart; profile `default_budget` is the cart's default hard limit at add, update, preview, and place (an explicit cart `max_budget` replaces it for the current cart and can then only be tightened until the cart is cleared); cart-level `extra_allergens` only add to profile allergens.
   - Confirmation ID bound to user, exact cart snapshot, total, and address; 10-minute expiry, single-use atomic consumption, invalidated on any cart or address change.
   - Double confirmation required for orders above ₹2,000 (`confirm_high_value`).
   - Time-derived order status (`PLACED`, `CONFIRMED`, `PREPARING`, `OUT_FOR_DELIVERY`, `DELIVERED`, `CANCELLED`) with cancellation allowed only before `PREPARING`.

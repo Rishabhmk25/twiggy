@@ -313,7 +313,12 @@ def add_to_cart(
     extra_allergens: list[str] | None = None,
     max_budget: int | None = None,
 ) -> dict[str, Any]:
-    """Add a safe dish from an open restaurant to the authenticated user's cart."""
+    """Add a safe dish from an open restaurant to the authenticated user's cart.
+
+    The profile's default_budget acts as the cart's default hard limit at add,
+    update, preview, and place. Passing max_budget replaces it for the current
+    cart; subsequent explicit values can only tighten it until the cart is cleared.
+    """
     args = {
         "dish_id": dish_id,
         "quantity": quantity,

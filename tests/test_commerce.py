@@ -186,13 +186,44 @@ def test_cart_max_budget_hard_block_and_cannot_loosen(db_session: Session, make_
         update_cart_item(db_session, profile, "D0005", 2, now=fixed_now)
 
 
-def test_profile_default_budget_is_soft_warning_only(db_session: Session, make_user, fixed_now):
+def test_profile_default_budget_enforced_and_explicit_max_budget_replaces_then_tightens(
+    db_session: Session, make_user, fixed_now
+):
     _u, profile, _t = make_user(diet="veg", default_budget=200)
-    # D0005 costs 286 (> 200 default_budget) — must NOT block add_to_cart or preview_order.
+    # D0005 costs 286 (> 200 default_budget) — blocked at add_to_cart.
+    with pytest.raises(BudgetExceededError):
+        add_to_cart(db_session, profile, "D0005", 1, now=fixed_now)
+
+    # First explicit max_budget replaces profile.default_budget for this cart.
+    cart = add_to_cart(db_session, profile, "D0005", 1, max_budget=600, now=fixed_now)
+    assert cart["max_budget"] == 600
+
+    # Explicit max_budget can only be tightened until cart is cleared.
+    cart = add_to_cart(db_session, profile, "D0005", 1, max_budget=580, now=fixed_now)
+    assert cart["max_budget"] == 580
+    assert cart["total"] == 572
+    with pytest.raises(BudgetExceededError):
+        add_to_cart(db_session, profile, "D0005", 1, max_budget=1000, now=fixed_now)
+    assert view_cart(db_session, profile, now=fixed_now)["max_budget"] == 580
+
+    # Profile default_budget is also enforced at update, preview, and place when no explicit cap is set.
+    clear_cart(db_session, profile, now=fixed_now)
+    profile.default_budget = 400
+    db_session.commit()
     add_to_cart(db_session, profile, "D0005", 1, now=fixed_now)
+    with pytest.raises(BudgetExceededError):
+        update_cart_item(db_session, profile, "D0005", 2, now=fixed_now)
+
     preview = preview_order(db_session, profile, now=fixed_now)
     assert preview["total"] == 286
-    assert any("default budget" in w.lower() for w in preview["warnings"])
+
+    # Lowering profile.default_budget below cart total blocks both preview and place.
+    profile.default_budget = 200
+    db_session.commit()
+    with pytest.raises(BudgetExceededError):
+        preview_order(db_session, profile, now=fixed_now)
+    with pytest.raises(BudgetExceededError):
+        place_order(db_session, profile, preview["confirmation_id"], now=fixed_now)
 
 
 # ---------------------------------------------------------------------------
