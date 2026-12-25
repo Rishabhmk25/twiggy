@@ -226,8 +226,8 @@ export interface OrderItem {
 }
 
 export interface Order {
-  id: string;
-  order_id?: string;
+  order_id: string;
+  id?: string;
   restaurant_id?: string | null;
   restaurant_name?: string | null;
   items: OrderItem[];
@@ -236,6 +236,7 @@ export interface Order {
   status: OrderStatus | string;
   eta_minutes?: number | null;
   address?: string | null;
+  placed_at?: string | null;
   created_at?: string | null;
   updated_at?: string | null;
   cancelled_at?: string | null;

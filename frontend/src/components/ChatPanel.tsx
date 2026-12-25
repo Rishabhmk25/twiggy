@@ -742,9 +742,11 @@ export default function ChatPanel({
                       <div>
                         <strong>Order confirmed</strong>
                         <span>
-                          {"id" in msg.orderPlaced && msg.orderPlaced.id
-                            ? `Order #${String(msg.orderPlaced.id).slice(0, 8)}`
-                            : "Placed safely after your confirmation."}
+                          {"order_id" in msg.orderPlaced && msg.orderPlaced.order_id
+                            ? `Order #${String(msg.orderPlaced.order_id).slice(0, 8)}`
+                            : "id" in msg.orderPlaced && msg.orderPlaced.id
+                              ? `Order #${String(msg.orderPlaced.id).slice(0, 8)}`
+                              : "Placed safely after your confirmation."}
                         </span>
                       </div>
                       <button

@@ -110,7 +110,8 @@ export default function OrdersView({
       ) : (
         <div className="orders-feed">
           {orders.map((order) => {
-            const id = order.id || order.order_id || "";
+            const id = order.order_id || order.id || "";
+            const placedAt = order.placed_at || order.created_at;
             const statusUpper = String(order.status || "PLACED").toUpperCase();
             const cancellable =
               typeof order.can_cancel === "boolean"
@@ -129,7 +130,7 @@ export default function OrdersView({
                     </h2>
                     <p className="order-sheet-meta">
                       ID <code>#{id.slice(0, 8)}</code>
-                      {order.created_at ? ` · Placed ${formatTime(order.created_at)}` : ""}
+                      {placedAt ? ` · Placed ${formatTime(placedAt)}` : ""}
                       {order.eta_minutes != null &&
                       statusUpper !== "DELIVERED" &&
                       statusUpper !== "CANCELLED"
