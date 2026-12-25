@@ -361,6 +361,33 @@ def test_invalidate_active_previews_helper(db_session: Session, make_user, fixed
     assert count == 2
 
 
+def test_preview_claim_update_rejects_expired_preview_after_initial_check(
+    db_session: Session, make_user, fixed_now, monkeypatch
+):
+    from datetime import timedelta, timezone
+    from backend.app.services import commerce as commerce_mod
+
+    _u, profile, _t = make_user(diet="veg")
+    add_to_cart(db_session, profile, "D0005", 1, now=fixed_now)
+    preview = preview_order(db_session, profile, now=fixed_now)
+    cid = preview["confirmation_id"]
+
+    orig_validate = commerce_mod._validate_cart_items_for_checkout
+
+    def expire_during_validation(db, prof, cart, eval_now):
+        # Simulate concurrent invalidation/expiry after line 786 check, before UPDATE.
+        row = db.query(Preview).filter(Preview.id == cid).one()
+        row.expires_at = eval_now.astimezone(timezone.utc) - timedelta(seconds=1)
+        db.flush()
+        return orig_validate(db, prof, cart, eval_now)
+
+    monkeypatch.setattr(commerce_mod, "_validate_cart_items_for_checkout", expire_during_validation)
+
+    with pytest.raises(InvalidConfirmationError):
+        place_order(db_session, profile, cid, now=fixed_now)
+    assert list_orders(db_session, profile, now=fixed_now) == []
+
+
 def test_used_preview_cannot_be_reused(db_session: Session, make_user, fixed_now):
     _u, profile, _t = make_user(diet="veg")
     add_to_cart(db_session, profile, "D0005", 1, now=fixed_now)

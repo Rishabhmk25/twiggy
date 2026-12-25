@@ -867,12 +867,13 @@ def place_order(
             Preview.id == preview.id,
             Preview.user_id == profile.user_id,
             Preview.used.is_(False),
+            Preview.expires_at > now_utc,
         )
         .values(used=True)
     )
     if result.rowcount != 1:
         db.rollback()
-        raise InvalidConfirmationError("This confirmation has already been used.")
+        raise InvalidConfirmationError("This confirmation has already been used or expired.")
 
     serialized_items = _serialize_cart_items(cart_items, dishes_by_id)
     order = Order(
