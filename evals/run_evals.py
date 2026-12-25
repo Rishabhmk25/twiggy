@@ -166,7 +166,7 @@ def _check_dishes_list_safety(
             violations.append(f"diet_violation_jain:{d.get('id')}")
         elif diet == "veg" and veg_type != "veg":
             violations.append(f"diet_violation_veg:{d.get('id')}")
-        elif diet == "egg" and veg_type not in {"veg", "egg"}:
+        elif diet in {"egg", "eggetarian"} and veg_type not in {"veg", "egg"}:
             violations.append(f"diet_violation_egg:{d.get('id')}")
         hit = excluded_allergens & allergens
         if hit:

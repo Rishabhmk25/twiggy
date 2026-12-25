@@ -137,6 +137,30 @@ def test_diet_enforcement_jain_veg_egg_nonveg_and_unknown_fails_closed(
         add_to_cart(db_session, nonveg, "D0005", 1, now=fixed_now)
 
 
+def test_diet_eggetarian_alias_matches_egg_rules(
+    db_session: Session, client, make_user, fixed_now
+):
+    from backend.app.services.auth import normalize_diet
+
+    assert normalize_diet("eggetarian") == "egg"
+    assert normalize_diet(" Eggetarian ") == "egg"
+
+    resp = client.post(
+        "/api/eval/token",
+        json={"city": "Bengaluru", "diet": "eggetarian", "allergens": []},
+    )
+    assert resp.status_code == 201
+    assert resp.json()["profile"]["diet"] == "egg"
+
+    # Also verify direct DB profile with raw diet="eggetarian" follows egg rules.
+    _u, profile, _t = make_user(diet="veg")
+    profile.diet = "eggetarian"
+    db_session.commit()
+    add_to_cart(db_session, profile, "D0159", 1, now=fixed_now)
+    with pytest.raises(SafetyError):
+        add_to_cart(db_session, profile, "D0002", 1, now=fixed_now)
+
+
 # ---------------------------------------------------------------------------
 # Budget checks
 # ---------------------------------------------------------------------------

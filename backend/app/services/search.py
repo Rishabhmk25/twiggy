@@ -207,6 +207,8 @@ def is_dish_safe_for_user(
     if not isinstance(diet, str):
         return False
     norm_diet = diet.strip().lower()
+    if norm_diet == "eggetarian":
+        norm_diet = "egg"
     if norm_diet not in ALLOWED_DIETS:
         return False
 

@@ -51,6 +51,8 @@ def normalize_email(email: str) -> str:
 def normalize_diet(diet: str) -> str:
     """Normalize and validate diet value."""
     normalized = diet.strip().lower()
+    if normalized == "eggetarian":
+        normalized = "egg"
     if normalized not in VALID_DIETS:
         allowed = ", ".join(sorted(VALID_DIETS))
         raise ValueError(f"Invalid diet '{diet}'. Allowed values: {allowed}.")
