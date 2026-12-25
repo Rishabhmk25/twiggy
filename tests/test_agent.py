@@ -576,6 +576,8 @@ def test_agent_prompt_and_empty_search_hint(db_session, user_and_profile):
     assert "BUDGET_EXCEEDED" in prompt
     assert "never retry with a higher max_budget" in prompt.lower()
     assert "do not repeat the same query" in prompt.lower()
+    assert "something nice" in prompt.lower()
+    assert "clarifying question" in prompt.lower()
 
     empty_dishes = agent_service._execute_tool(
         db_session, profile, "search_dishes", {"query": "zzzz_no_match"}, now=FIXED_NOW
