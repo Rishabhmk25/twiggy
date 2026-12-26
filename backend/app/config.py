@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     trust_proxy_headers: bool = False
     trusted_proxy_cidrs: str = ""
     cors_origins: str = ""
+    public_base_url: str = ""
+    oauth_enabled: bool = False
+    oauth_rate_limit_per_minute: int = 30
+    oauth_login_rate_limit_per_minute: int = 10
     delivery_speed_kmph: float = 25.0
     base_dispatch_minutes: int = 5
     fixed_clock_iso: str | None = None
@@ -34,6 +38,11 @@ class Settings(BaseSettings):
         if url.startswith("postgresql://"):
             return "postgresql+psycopg://" + url[len("postgresql://") :]
         return url
+
+    @property
+    def normalized_public_base_url(self) -> str:
+        """Return configured PUBLIC_BASE_URL without trailing slashes."""
+        return (self.public_base_url or "").strip().rstrip("/")
 
 
 settings = Settings()

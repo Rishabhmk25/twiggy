@@ -15,6 +15,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import Field
 from sqlalchemy.orm import Session
 
+from backend.app.config import settings
 from backend.app.db import SessionLocal
 from backend.app.models import Profile, User
 from backend.app.services import commerce as commerce_service
@@ -462,6 +463,13 @@ def _extract_bearer_token(headers: list[tuple[bytes, bytes]]) -> str | None:
 
 async def _send_json_error(send: Any, status_code: int, code: str, message: str) -> None:
     payload = json.dumps({"error": True, "code": code, "message": message}).encode("utf-8")
+    www_auth = b"Bearer"
+    if status_code == 401 and settings.oauth_enabled:
+        base = settings.normalized_public_base_url
+        if base:
+            www_auth = (
+                f'Bearer resource_metadata="{base}/.well-known/oauth-protected-resource/mcp"'
+            ).encode("latin-1")
     await send(
         {
             "type": "http.response.start",
@@ -469,7 +477,7 @@ async def _send_json_error(send: Any, status_code: int, code: str, message: str)
             "headers": [
                 (b"content-type", b"application/json"),
                 (b"content-length", str(len(payload)).encode("ascii")),
-                (b"www-authenticate", b"Bearer"),
+                (b"www-authenticate", www_auth),
             ],
         }
     )
