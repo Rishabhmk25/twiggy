@@ -143,6 +143,12 @@ app.include_router(auth_router)
 app.include_router(search_router)
 app.include_router(commerce_router)
 app.include_router(chat_router)
+if settings.oauth_enabled:
+    if not settings.normalized_public_base_url:
+        raise RuntimeError("OAUTH_ENABLED=true requires PUBLIC_BASE_URL to be set.")
+    from backend.app.api.oauth import router as oauth_router
+
+    app.include_router(oauth_router)
 app.mount("/mcp", mcp_app)
 
 _frontend_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"

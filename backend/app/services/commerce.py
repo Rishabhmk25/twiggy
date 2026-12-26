@@ -458,10 +458,19 @@ def add_to_cart(
         )
 
     new_cart_max_budget = cart.max_budget
+    budget_note: str | None = None
     if max_budget is not None:
         # First explicit max_budget for the current cart replaces profile.default_budget;
         # subsequent explicit values on the same cart can only tighten it until cleared.
-        new_cart_max_budget = max_budget if cart.max_budget is None else min(cart.max_budget, max_budget)
+        if cart.max_budget is None:
+            new_cart_max_budget = max_budget
+        else:
+            if max_budget > cart.max_budget:
+                budget_note = (
+                    f"The cart budget limit stays at ₹{cart.max_budget} "
+                    f"(requested ₹{max_budget} was ignored). Clear the cart to raise it."
+                )
+            new_cart_max_budget = min(cart.max_budget, max_budget)
         effective_budget = new_cart_max_budget
     else:
         effective_budget = _effective_cart_budget(profile, cart)
@@ -482,10 +491,15 @@ def add_to_cart(
 
     projected_total = current_total + int(dish.price) * qty
     if effective_budget is not None and projected_total > effective_budget:
-        raise BudgetExceededError(
-            f"Projected cart total ₹{projected_total} exceeds your budget limit of ₹{effective_budget}.",
-            details={"projected_total": projected_total, "max_budget": effective_budget},
-        )
+        msg = f"Projected cart total ₹{projected_total} exceeds your budget limit of ₹{effective_budget}."
+        details: dict[str, Any] = {
+            "projected_total": projected_total,
+            "max_budget": effective_budget,
+        }
+        if budget_note:
+            msg = f"{msg} {budget_note}"
+            details["note"] = budget_note
+        raise BudgetExceededError(msg, details=details)
 
     # Apply mutations
     cart.restaurant_id = dish.restaurant_id
@@ -529,7 +543,10 @@ def add_to_cart(
 
     invalidate_active_previews(db, profile.user_id, now=eval_now)
     db.commit()
-    return view_cart(db, profile, now=eval_now)
+    result = view_cart(db, profile, now=eval_now)
+    if budget_note:
+        result["note"] = budget_note
+    return result
 
 
 def update_cart_item(
