@@ -506,3 +506,38 @@ def test_mcp_search_and_menu_pagination_and_total_count(mcp_db):
         assert menu["count"] <= 2
         assert menu["total_count"] >= menu["count"]
         assert get_menu_tool(rest_id, limit=51)["error"] is True
+
+
+def test_mcp_city_param_description_and_empty_city_hint(mcp_db):
+    from backend.app.mcp_server import (
+        auth_context,
+        mcp,
+        search_dishes as search_dishes_tool,
+        search_restaurants as search_restaurants_tool,
+    )
+
+    expected_desc = (
+        "Omit unless the user explicitly names a city. "
+        "Never infer it from device or IP location. "
+        "The default is the user's profile city."
+    )
+
+    tools = asyncio.run(mcp.list_tools())
+    by_name = {t.name: t for t in tools}
+    for name in ("search_restaurants", "search_dishes"):
+        city_schema = by_name[name].input_schema["properties"]["city"]
+        assert city_schema["description"] == expected_desc
+
+    user_a, profile_a, _tok = _create_user(mcp_db, city="Mumbai", diet="nonveg")
+    with auth_context(user_a, profile_a, session_factory=mcp_db, now=OPEN_TIME_IST):
+        rests = search_restaurants_tool(city="Panvel")
+        assert rests["count"] == 0
+        assert rests["total_count"] == 0
+        assert "Panvel" in rests["hint"]
+        assert "Mumbai" in rests["hint"]
+
+        dishes = search_dishes_tool(city="Panvel")
+        assert dishes["count"] == 0
+        assert dishes["total_count"] == 0
+        assert "Panvel" in dishes["hint"]
+        assert "Mumbai" in dishes["hint"]

@@ -13,11 +13,12 @@ from mcp import types
 from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import Field
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from backend.app.config import settings
 from backend.app.db import SessionLocal
-from backend.app.models import Profile, User
+from backend.app.models import Profile, Restaurant, User
 from backend.app.services import commerce as commerce_service
 from backend.app.services import search as search_service
 from backend.app.services.audit_log import log_event
@@ -182,11 +183,36 @@ mcp = MCPServer(
 )
 
 
+_CITY_PARAM_DESC = (
+    "Omit unless the user explicitly names a city. "
+    "Never infer it from device or IP location. "
+    "The default is the user's profile city."
+)
+
+
+def _empty_city_hint(db: Session, profile: Profile, city: str | None) -> str | None:
+    if not city or not city.strip():
+        return None
+    requested = city.strip()
+    exists = (
+        db.query(Restaurant.id)
+        .filter(func.lower(Restaurant.city) == requested.lower())
+        .first()
+        is not None
+    )
+    if exists:
+        return None
+    return (
+        f"No restaurants found in '{requested}'. "
+        f"Your profile city is '{profile.city}' — omit city (or pass '{profile.city}') to search there."
+    )
+
+
 @mcp.tool()
 def search_restaurants(
     query: str | None = None,
     cuisine: str | None = None,
-    city: str | None = None,
+    city: Annotated[str | None, Field(description=_CITY_PARAM_DESC)] = None,
     veg_only: bool | None = None,
     max_price: int | None = None,
     min_rating: float | None = None,
@@ -232,7 +258,12 @@ def search_restaurants(
         )
         total_count = len(results)
         page = results[:limit]
-        return {"results": page, "count": len(page), "total_count": total_count}
+        payload: dict[str, Any] = {"results": page, "count": len(page), "total_count": total_count}
+        if total_count == 0:
+            hint = _empty_city_hint(db, profile, city)
+            if hint:
+                payload["hint"] = hint
+        return payload
 
     return _run_tool("search_restaurants", args, _call)
 
@@ -241,7 +272,7 @@ def search_restaurants(
 def search_dishes(
     query: str | None = None,
     cuisine: str | None = None,
-    city: str | None = None,
+    city: Annotated[str | None, Field(description=_CITY_PARAM_DESC)] = None,
     max_price: int | None = None,
     min_rating: float | None = None,
     min_spice: int | None = None,
@@ -290,7 +321,12 @@ def search_dishes(
         )
         total_count = len(results)
         page = results[:limit]
-        return {"results": page, "count": len(page), "total_count": total_count}
+        payload: dict[str, Any] = {"results": page, "count": len(page), "total_count": total_count}
+        if total_count == 0:
+            hint = _empty_city_hint(db, profile, city)
+            if hint:
+                payload["hint"] = hint
+        return payload
 
     return _run_tool("search_dishes", args, _call)
 
