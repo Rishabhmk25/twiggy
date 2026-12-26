@@ -186,6 +186,38 @@ def test_cart_max_budget_hard_block_and_cannot_loosen(db_session: Session, make_
         update_cart_item(db_session, profile, "D0005", 2, now=fixed_now)
 
 
+def test_ignored_higher_max_budget_adds_note_and_leaves_cart_unchanged_on_reject(
+    db_session: Session, make_user, fixed_now
+):
+    _u, profile, _t = make_user(diet="veg")
+    # D0005 costs 286; lock cart limit to 600.
+    cart = add_to_cart(db_session, profile, "D0005", 1, max_budget=600, now=fixed_now)
+    assert cart["max_budget"] == 600
+    assert cart["total"] == 286
+    assert cart["items"][0]["quantity"] == 1
+    assert "note" not in cart
+
+    # Successful add with higher max_budget=1000 (572 <= 600): limit stays 600 and note is included.
+    cart2 = add_to_cart(db_session, profile, "D0005", 1, max_budget=1000, now=fixed_now)
+    assert cart2["max_budget"] == 600
+    assert cart2["total"] == 572
+    assert cart2["items"][0]["quantity"] == 2
+    assert "600" in cart2["note"]
+    assert "clear the cart" in cart2["note"].lower()
+
+    # Rejected add with higher max_budget=5000 (858 > 600): BUDGET_EXCEEDED includes note,
+    # and quantity, total, and limit stay completely unchanged.
+    with pytest.raises(BudgetExceededError) as exc_info:
+        add_to_cart(db_session, profile, "D0005", 1, max_budget=5000, now=fixed_now)
+    assert "600" in exc_info.value.message
+    assert "clear the cart" in exc_info.value.message.lower()
+
+    after = view_cart(db_session, profile, now=fixed_now)
+    assert after["items"][0]["quantity"] == 2
+    assert after["total"] == 572
+    assert after["max_budget"] == 600
+
+
 def test_profile_default_budget_enforced_and_explicit_max_budget_replaces_then_tightens(
     db_session: Session, make_user, fixed_now
 ):
