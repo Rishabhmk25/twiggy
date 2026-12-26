@@ -17,6 +17,11 @@ import type {
 } from "./types";
 
 const TOKEN_STORAGE_KEY = "twiggy_genie_token";
+const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
+
+function apiUrl(path: string): string {
+  return path.startsWith("http") ? path : `${API_BASE}${path}`;
+}
 
 export class ApiError extends Error {
   status: number;
@@ -95,7 +100,7 @@ async function request<T>(
     headers.set("Authorization", `Bearer ${effectiveToken}`);
   }
 
-  const res = await fetch(path, { ...options, headers });
+  const res = await fetch(apiUrl(path), { ...options, headers });
   if (!res.ok) {
     throw new ApiError(res.status, await parseErrorMessage(res));
   }
@@ -328,7 +333,7 @@ export async function streamChat(
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch("/api/chat", {
+  const res = await fetch(apiUrl("/api/chat"), {
     method: "POST",
     headers,
     body: JSON.stringify({ message }),

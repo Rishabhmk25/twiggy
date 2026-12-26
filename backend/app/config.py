@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     llm_max_turn_seconds: float = 90.0
     trust_proxy_headers: bool = False
     trusted_proxy_cidrs: str = ""
+    cors_origins: str = ""
     delivery_speed_kmph: float = 25.0
     base_dispatch_minutes: int = 5
     fixed_clock_iso: str | None = None

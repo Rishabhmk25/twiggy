@@ -5,6 +5,7 @@ from pathlib import Path
 import uuid
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -102,6 +103,20 @@ class _SecurityHeadersMiddleware:
 
 
 app.add_middleware(_SecurityHeadersMiddleware)
+
+_cors_origins = [
+    o.strip().rstrip("/")
+    for o in (settings.cors_origins or "").split(",")
+    if o.strip()
+]
+if _cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_cors_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "Accept"],
+    )
 
 
 @app.exception_handler(Exception)
