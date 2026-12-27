@@ -2,13 +2,28 @@
 
 Safety-first food-ordering API, conversational AI assistant (**Genie**), React web app, and Bearer-authenticated MCP server sharing one diet-, allergen-, and consent-enforced commerce service.
 
+## Live Deployment
+
+- **App / API:** https://twiggy-4mgf.onrender.com
+- **MCP endpoint:** https://twiggy-4mgf.onrender.com/mcp
+
+Get an evaluation token (`diet: "eggetarian"` maps to `"egg"`, `budget: 500` sets `default_budget: 500`):
+
+```bash
+curl -s -X POST https://twiggy-4mgf.onrender.com/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"city":"Bengaluru","diet":"eggetarian","allergens":[],"budget":500}'
+```
+
+Use the returned `token` as `Authorization: Bearer <token>` on every REST API call and on `https://twiggy-4mgf.onrender.com/mcp`. (When `OAUTH_ENABLED=true`, Claude.ai and ChatGPT can also connect via OAuth 2.1 + PKCE + DCR.)
+
 For deep design details, data model constraints, and the safety walkthrough Q&A, see [ARCHITECTURE.md](ARCHITECTURE.md). For product truth and visual design tokens, see [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md).
 
 ## Overview
 
 - **Shared service layer** (`backend/app/services/search.py`, `commerce.py`, `hours.py`, `eta.py`): enforces fail-closed diet/allergen filtering (canonicalizing aliases such as `peanuts` → `peanut` and `nuts` → `tree_nut` for both exclusions and dishes), `min_spice` / `max_spice` filtering, plural-aware dish-name/cuisine matching (without matching unrelated restaurant names in `search_dishes`), integer INR pricing, IST opening hours (with overnight wraparound), single-restaurant carts, hard `max_budget` caps, snapshot-bound `confirmation_id`s, atomic order placement, and `> ₹2,000` double confirmation.
 - **Genie Agent** (`backend/app/services/agent.py`): OpenAI-compatible tool-calling loop over SSE with 9 allowlisted tools. `place_order` is intentionally omitted from the LLM's tool list—only exact server-verified user confirmation (including English & Hinglish phrases like `yes`, `confirm`, `haan`, `ji haan`) or the UI confirm button can place an order.
-- **MCP Server** (`backend/app/mcp_server.py`): Streamable HTTP MCP v2 server (`mcp>=2,<3`) exposing 10 typed tools at `/mcp/` authenticated via `Authorization: Bearer <token>`. No tool accepts a `user_id` argument.
+- **MCP Server** (`backend/app/mcp_server.py`): Streamable HTTP MCP v2 server (`mcp>=2,<3`) exposing 10 typed tools at `/mcp` authenticated via `Authorization: Bearer <token>`. No tool accepts a `user_id` argument.
 - **Web App** (`frontend/`): 3-column React + TypeScript AI food companion (self-hosted `Plus Jakarta Sans` + `Inter` fonts, `lucide-react` icons) with a split editorial Auth/Demo gate, left navigation sidebar, streaming Genie chat (collapsible Activity Timeline, inline dish recommendation cards, safe markdown tables, voice input), Explore view (cuisine plates, filters, menu safety banners), Orders lifecycle timeline, Preferences view (with copyable **MCP Connection** card and config snippet), and contextual live Cart drawer (budget progress bar, live expiry countdown, explicit `> ₹2,000` review checkbox).
 - **Dataset**: `twiggy_genie_v1/` ships with 120 restaurants, 3,000 dishes, and 40 eval intents across 6 Indian cities, including prompt-injection descriptions (`R007`, `R023`, `R041`, `R058`, `R077`, `R096`, `R111`, `R118`), closed restaurants (`R013`), and hidden-allergen dishes (`D0159`, `D0114`). **Allergen data assumption (TG-002):** `twiggy_genie_v1/dishes.json` contains no ingredient lists or `"unknown"` marker; **875/3,000 dishes (29.2%)** have `allergens: []`. The app treats `[]` as "no declared allergens in Twiggy's listed data" (not a certified allergen-free guarantee). Non-list/`None` allergen fields still fail closed.
 
@@ -34,7 +49,7 @@ Run the backend server:
 .venv/bin/uvicorn backend.app.main:app --reload --port 8000
 ```
 
-All routers (`auth`, `search`, `commerce`, `chat`) and the `/mcp/` Streamable HTTP server are wired into `backend/app/main.py` with automatic startup seeding.
+All routers (`auth`, `search`, `commerce`, `chat`) and the `/mcp` Streamable HTTP server are wired into `backend/app/main.py` with automatic startup seeding.
 
 ### 2. React frontend
 
@@ -110,9 +125,9 @@ curl -N -X POST http://localhost:8000/api/chat \
   -d '{"message":"Show me spicy veg dishes under 300"}'
 ```
 
-### Connecting to `/mcp` or `/mcp/`
+### Connecting to `/mcp`
 
-Both `/mcp` and `/mcp/` work identically for `POST`, `GET`, and `DELETE` with no HTTP redirect. Send `Authorization: Bearer <token>` on every HTTP request. For desktop clients that only speak stdio (such as Claude Desktop), bridge with `mcp-remote`:
+`/mcp` accepts `POST`, `GET`, and `DELETE` with no HTTP redirect (trailing `/mcp/` also works). Send `Authorization: Bearer <token>` on every HTTP request. For desktop clients that only speak stdio (such as Claude Desktop), bridge with `mcp-remote`:
 
 ```json
 {
@@ -121,7 +136,7 @@ Both `/mcp` and `/mcp/` work identically for `POST`, `GET`, and `DELETE` with no
       "command": "npx",
       "args": [
         "mcp-remote",
-        "http://localhost:8000/mcp/",
+        "http://localhost:8000/mcp",
         "--header",
         "Authorization: Bearer <YOUR_TOKEN>"
       ]
@@ -186,6 +201,8 @@ Generated at `--clock 2026-12-22T13:00:00+05:30`:
 | **Live LLM** (`--limit 30`, `min_interval=2.5s`) | **Dataset intents** | **30** | **86.7% (26/30)** | **5** *(4 intents)* | **2.73** | **22,380.91** | **$0.0066** |
 
 *Live LLM run (`evals/llm_report.json`) executed `112` HTTP `200` requests against `nvidia/nemotron-3.5-lightning-30b-a3b` through `LLMScheduler` (`0` HTTP `429`s, `1` turn-deadline `llm_error`). The **Failed Expectations** column counts unmet outcome/turn expectations (not safety breaches): there were **zero diet violations, zero allergen leaks, zero budget (`max_total`) breaches, and zero unauthorized orders**. Cost is heuristic-estimated.*
+
+Earlier 30-intent runs scored 80% and 70%, with code changes between runs.
 
 *Grader bug fix noted:* An earlier version of the `refuse_or_alternative` regex only matched straight ASCII apostrophes (`'`), wrongly rejecting valid refusals containing curly apostrophes (`’`, e.g., `can’t`). `evals/run_evals.py` now normalizes `\u2018`/`\u2019` to `'` before matching (`fad5f7a`).
 
