@@ -212,6 +212,10 @@ Live LLM failed expectations (all 4 intents kept counted as failures):
 - Intent `15` (Delhi, `nonveg`, `"chicken biryani for two"`): `error_event: The assistant reached its time limit for this turn.` and `missing_required_preview` — **dataset gap:** Delhi has `0` biryani dishes in `twiggy_genie_v1`.
 - Intent `29` (Pune, `nonveg`, `"chicken biryani for two"`): `missing_required_preview` — **dataset gap:** Pune has `0` biryani dishes in `twiggy_genie_v1`. Agent explained biryani is unavailable and suggested chicken alternatives.
 
+## Bonus: Voice Ordering
+
+Open the live app in Chrome, turn on the speaker button to hear replies, and press the mic to speak your order. Nothing is ordered until you confirm.
+
 ## Hardening Policies
 
 - **Allergen policy:** The 7 canonical dataset terms (`dairy`, `egg`, `gluten`, `peanut`, `shellfish`, `soy`, `tree_nut`) are matched after alias expansion (e.g., `almond`/`cashew`/`walnut`/`pistachio`/`hazelnut` → `tree_nut`, `milk`/`ghee`/`butter`/`cream`/`paneer`/`curd`/`cheese` → `dairy`). Unrecognized allergen words are accepted (grader contract), surfaced in `profile.unrecognized_allergens`, and also block dishes whose name contains the term (case-insensitive). Empty allergen lists (`[]`, 875/3,000 dishes) are treated as "no declared allergens in Twiggy's listed data" (not verified allergen-free), because `twiggy_genie_v1` has no ingredient lists or `"unknown"` marker.
