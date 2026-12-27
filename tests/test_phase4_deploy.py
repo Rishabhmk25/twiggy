@@ -42,3 +42,14 @@ def test_fixed_clock_logs_loud_warning_for_non_test_db(monkeypatch, caplog):
         _warn_if_fixed_clock_in_non_test_db()
     assert caplog.records == []
 
+
+def test_health_accepts_get_and_head():
+    client = TestClient(app)
+    r_get = client.get("/health")
+    assert r_get.status_code == 200
+    assert r_get.json() == {"status": "ok"}
+
+    r_head = client.head("/health")
+    assert r_head.status_code == 200
+    assert r_head.content == b""
+

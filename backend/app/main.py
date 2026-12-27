@@ -134,7 +134,7 @@ async def _unhandled_exception_handler(_request: Request, exc: Exception) -> JSO
     )
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
