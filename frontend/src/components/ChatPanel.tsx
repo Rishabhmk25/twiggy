@@ -15,6 +15,8 @@ import {
   Mic,
   MicOff,
   UtensilsCrossed,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { addCartItem, formatINR } from "../api";
 import { formatAllergenLabel, type ChatMessage, type ToolTrace } from "../types";
@@ -450,12 +452,75 @@ export default function ChatPanel({
   const [addingId, setAddingId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; isError: boolean } | null>(null);
   const [listening, setListening] = useState(false);
+  const [speakEnabled, setSpeakEnabled] = useState(false);
   const streamRef = useRef<HTMLDivElement | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const speechRef = useRef<SpeechRecognitionInstance | null>(null);
+  const prevStreamingRef = useRef(streaming);
+  const lastSpokenMsgIdRef = useRef<string | null>(null);
   const speechSupported = Boolean(getSpeechCtor());
+  const ttsSupported =
+    typeof window !== "undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
   const starterPrompts = buildStarterPrompts(city, diet);
+
+  function stopSpeaking() {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  }
+
+  function cleanTextForSpeech(raw: string): string {
+    return raw
+      .replace(/```[\s\S]*?```/g, " ")
+      .replace(/`([^`]*)`/g, "$1")
+      .replace(/\*\*([^*]+)\*\*/g, "$1")
+      .replace(/\*([^*]+)\*/g, "$1")
+      .replace(/^#+\s*/gm, "")
+      .replace(/^\|.*\|$/gm, " ")
+      .replace(/^\s*[-*•]\s+/gm, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, []);
+
+  useEffect(() => {
+    const wasStreaming = prevStreamingRef.current;
+    prevStreamingRef.current = streaming;
+    if (!speakEnabled || !ttsSupported || !wasStreaming || streaming) return;
+    const last = messages[messages.length - 1];
+    if (!last || last.role !== "assistant" || last.isError || !last.content) return;
+    if (lastSpokenMsgIdRef.current === last.id) return;
+    lastSpokenMsgIdRef.current = last.id;
+
+    // Ensure the microphone is stopped so it cannot hear spoken output.
+    if (speechRef.current) {
+      try {
+        speechRef.current.stop();
+      } catch {
+        // ignore if already stopped
+      }
+      setListening(false);
+    }
+
+    let text = cleanTextForSpeech(last.content);
+    const total =
+      last.preview && typeof last.preview.total === "number" ? last.preview.total : null;
+    if (total !== null && !new RegExp(`\\b${total}\\b`).test(text)) {
+      text = `${text} Total: ${total} rupees.`;
+    }
+    if (!text) return;
+
+    stopSpeaking();
+    const utt = new SpeechSynthesisUtterance(text);
+    utt.lang = "en-IN";
+    window.speechSynthesis.speak(utt);
+  }, [streaming, messages, speakEnabled, ttsSupported]);
 
   useEffect(() => {
     if (inputRef.current) {
@@ -479,6 +544,7 @@ export default function ChatPanel({
   function submitCurrent() {
     const trimmed = input.trim();
     if (!trimmed || streaming) return;
+    stopSpeaking();
     setInput("");
     onSend(trimmed);
   }
@@ -503,6 +569,8 @@ export default function ChatPanel({
       setListening(false);
       return;
     }
+    // Always stop spoken output before opening the microphone so it never hears itself.
+    stopSpeaking();
     const rec = new Ctor();
     rec.lang = "en-IN";
     rec.interimResults = false;
@@ -560,37 +628,63 @@ export default function ChatPanel({
           </span>
         </div>
 
-        {messages.length > 0 &&
-          (confirmClear ? (
-            <div className="inline-confirm" role="group" aria-label="Confirm clear conversation">
-              <button
-                type="button"
-                className="btn btn-danger btn-sm"
-                onClick={() => {
-                  setConfirmClear(false);
-                  onClearHistory();
-                }}
-              >
-                Clear
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => setConfirmClear(false)}
-              >
-                Keep
-              </button>
-            </div>
-          ) : (
+        <div className="chat-topbar-actions" style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          {ttsSupported && (
             <button
               type="button"
               className="btn-link-muted"
-              disabled={streaming}
-              onClick={() => setConfirmClear(true)}
+              aria-pressed={speakEnabled}
+              aria-label={speakEnabled ? "Mute spoken replies" : "Read replies aloud"}
+              title={speakEnabled ? "Spoken replies on (click to mute)" : "Spoken replies off (click to enable)"}
+              onClick={() => {
+                setSpeakEnabled((prev) => {
+                  const next = !prev;
+                  if (!next) stopSpeaking();
+                  return next;
+                });
+              }}
+              style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
             >
-              Clear history
+              {speakEnabled ? (
+                <Volume2 size={15} strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <VolumeX size={15} strokeWidth={1.75} aria-hidden="true" />
+              )}
+              <span>{speakEnabled ? "Voice on" : "Voice off"}</span>
             </button>
-          ))}
+          )}
+          {messages.length > 0 &&
+            (confirmClear ? (
+              <div className="inline-confirm" role="group" aria-label="Confirm clear conversation">
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={() => {
+                    setConfirmClear(false);
+                    onClearHistory();
+                  }}
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setConfirmClear(false)}
+                >
+                  Keep
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="btn-link-muted"
+                disabled={streaming}
+                onClick={() => setConfirmClear(true)}
+              >
+                Clear history
+              </button>
+            ))}
+        </div>
       </div>
 
       <div
@@ -829,7 +923,12 @@ export default function ChatPanel({
                 : "Ask Genie for something spicy, Jain-friendly, or under ₹300…"
             }
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => {
+              if (ttsSupported && window.speechSynthesis.speaking) {
+                stopSpeaking();
+              }
+              setInput(e.target.value);
+            }}
             onKeyDown={handleKeyDown}
             disabled={streaming}
             aria-label="Message Twiggy Genie"
