@@ -2107,7 +2107,7 @@ code {
 }
 
 .order-status-placed,
-.order-status-confirmed {
+.order-status-accepted {
   background: var(--info-bg);
   color: var(--info);
 }

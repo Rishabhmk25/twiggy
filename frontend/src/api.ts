@@ -404,5 +404,5 @@ export function formatOrderStatus(status: string): string {
 
 export function canCancelStatus(status: string): boolean {
   const s = status.toUpperCase();
-  return s === "PLACED" || s === "CONFIRMED";
+  return s === "PLACED" || s === "ACCEPTED";
 }

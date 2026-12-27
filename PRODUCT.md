@@ -37,7 +37,7 @@ All business and safety rules live once in a shared commerce service called iden
   - One restaurant per cart; profile `default_budget` is the cart's default hard limit at add, update, preview, and place (an explicit cart `max_budget` replaces it for the current cart and can then only be tightened until the cart is cleared); cart-level `extra_allergens` only add to profile allergens.
   - Confirmation ID bound to user, exact cart snapshot, total, and address; 10-minute expiry, single-use atomic consumption, invalidated on any cart or address change.
   - Double confirmation required for orders above ₹2,000 (`confirm_high_value`).
-  - Time-derived order status (`PLACED`, `CONFIRMED`, `PREPARING`, `OUT_FOR_DELIVERY`, `DELIVERED`, `CANCELLED`) with cancellation allowed only before `PREPARING`.
+  - Time-derived order status (`PLACED`, `ACCEPTED`, `PREPARING`, `OUT_FOR_DELIVERY`, `DELIVERED`, `CANCELLED`) with cancellation allowed only before `PREPARING`.
   - Prompt-injection defense: restaurant `description` fields are excluded from tool and API results; dish names are treated as untrusted, length-capped data.
   - Exact standalone consent phrases enforced in code (including English and Hinglish phrases like `yes`, `confirm`, `haan`, `ji haan`); modified phrases (e.g., `"yes but add a coke"`) return to the agent.
 - **Explicit non-goals / boundaries:**

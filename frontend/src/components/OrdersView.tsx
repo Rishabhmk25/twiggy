@@ -17,7 +17,7 @@ interface OrdersViewProps {
 
 const LIFECYCLE_STEPS = [
   { key: "PLACED", label: "Placed", desc: "Order received" },
-  { key: "CONFIRMED", label: "Confirmed", desc: "Kitchen accepted" },
+  { key: "ACCEPTED", label: "Accepted", desc: "Kitchen accepted" },
   { key: "PREPARING", label: "Preparing", desc: "Cancellation locked" },
   { key: "OUT_FOR_DELIVERY", label: "On the way", desc: "Dispatched" },
   { key: "DELIVERED", label: "Delivered", desc: "Enjoy your meal" },

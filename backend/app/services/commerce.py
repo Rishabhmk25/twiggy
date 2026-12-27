@@ -979,7 +979,7 @@ def derive_order_status(order: Order, *, now: datetime | str | None = None) -> s
     if elapsed_minutes < 2:
         return "PLACED"
     if elapsed_minutes < 5:
-        return "CONFIRMED"
+        return "ACCEPTED"
     if elapsed_minutes < 15:
         return "PREPARING"
     if elapsed_minutes < max(int(order.eta_minutes), 15):
@@ -1039,7 +1039,7 @@ def cancel_order(
         raise NotFoundError(f"Order '{order_id}' not found.", code="ORDER_NOT_FOUND")
 
     current_status = derive_order_status(order, now=eval_now)
-    if current_status not in {"PLACED", "CONFIRMED"}:
+    if current_status not in {"PLACED", "ACCEPTED"}:
         raise CancelNotAllowedError(
             f"Order cannot be cancelled while status is {current_status}.",
             details={"order_id": order.id, "status": current_status},

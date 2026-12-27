@@ -209,7 +209,7 @@ export interface OrderPreview {
 
 export type OrderStatus =
   | "PLACED"
-  | "CONFIRMED"
+  | "ACCEPTED"
   | "PREPARING"
   | "OUT_FOR_DELIVERY"
   | "DELIVERED"

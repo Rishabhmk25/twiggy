@@ -560,7 +560,7 @@ def test_order_status_progression_and_cancellation(db_session: Session, make_use
     eta = placed["eta_minutes"]
 
     assert track_order(db_session, profile, oid, now=fixed_now)["status"] == "PLACED"
-    assert track_order(db_session, profile, oid, now=fixed_now + timedelta(minutes=2))["status"] == "CONFIRMED"
+    assert track_order(db_session, profile, oid, now=fixed_now + timedelta(minutes=2))["status"] == "ACCEPTED"
     assert track_order(db_session, profile, oid, now=fixed_now + timedelta(minutes=5))["status"] == "PREPARING"
     assert (
         track_order(db_session, profile, oid, now=fixed_now + timedelta(minutes=15))["status"]
@@ -575,7 +575,7 @@ def test_order_status_progression_and_cancellation(db_session: Session, make_use
     with pytest.raises(CancelNotAllowedError):
         cancel_order(db_session, profile, oid, now=fixed_now + timedelta(minutes=5))
 
-    # Can cancel while CONFIRMED (3 min).
+    # Can cancel while ACCEPTED (3 min).
     cancelled = cancel_order(db_session, profile, oid, now=fixed_now + timedelta(minutes=3))
     assert cancelled["status"] == "CANCELLED"
     assert cancelled["cancelled_at"] is not None
