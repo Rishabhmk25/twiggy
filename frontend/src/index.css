@@ -1509,14 +1509,6 @@ code {
   gap: 0.35rem;
 }
 
-.inline-rec-featured {
-  background: var(--accent-soft);
-  border-left: 3px solid var(--accent);
-  border-bottom-color: var(--accent-border);
-  padding: 1rem 1rem;
-  margin-bottom: 0.15rem;
-}
-
 .sidebar-prefs-btn {
   margin-left: auto;
   display: inline-flex;
