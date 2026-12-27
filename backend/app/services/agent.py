@@ -102,8 +102,9 @@ AGENT_TOOLS: list[dict[str, Any]] = [
             "name": "search_dishes",
             "description": (
                 "Search dishes across restaurants filtered strictly by the user's diet "
-                "and allergen profile. For spicy dishes, use min_spice=3 or 4 instead of "
-                "passing 'spicy' as query. For mild dishes, use max_spice."
+                "and allergen profile. Set veg_only=true when the user asks for veg/vegetarian food. "
+                "For spicy dishes, use min_spice=3 or 4 instead of passing 'spicy' as query. "
+                "For mild dishes, use max_spice."
             ),
             "parameters": {
                 "type": "object",
@@ -111,6 +112,7 @@ AGENT_TOOLS: list[dict[str, Any]] = [
                     "city": {"type": "string", "description": "City name (defaults to user profile city)."},
                     "query": {"type": "string", "description": "Dish-name or cuisine keyword (do NOT pass adjectives like 'spicy' or 'veg'; for a specific restaurant, use search_restaurants and get_menu)."},
                     "cuisine": {"type": "string", "description": "Cuisine filter."},
+                    "veg_only": {"type": "boolean", "description": "Only return vegetarian dishes (set true when the user asks for veg/vegetarian food)."},
                     "max_price": {"type": "integer", "description": "Maximum dish price in INR."},
                     "min_rating": {"type": "number", "description": "Minimum dish rating."},
                     "min_spice": {"type": "integer", "description": "Minimum spice level (0-5). Use 3 or 4 for spicy requests."},
@@ -598,6 +600,7 @@ def _execute_tool(
                 city=args.get("city"),
                 query=args.get("query"),
                 cuisine=args.get("cuisine"),
+                veg_only=args.get("veg_only"),
                 max_price=args.get("max_price"),
                 min_rating=args.get("min_rating"),
                 min_spice=args.get("min_spice"),

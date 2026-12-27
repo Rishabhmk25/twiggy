@@ -719,3 +719,19 @@ def test_tool_cap_makes_final_summary_call_and_plain_fallback_on_failure(
     assert "couldn't complete that search" in done_b["message"].lower()
     assert "narrow" in done_b["message"].lower()
     assert "ready to help with your order" not in done_b["message"].lower()
+
+
+def test_search_dishes_veg_only_filters_nonveg_for_nonveg_profile(db_session, user_and_profile):
+    _user, profile, _token = user_and_profile
+    profile.diet = "nonveg"
+    db_session.commit()
+
+    res = agent_service._execute_tool(
+        db_session,
+        profile,
+        "search_dishes",
+        {"veg_only": True, "open_now_only": False},
+        now=FIXED_NOW,
+    )
+    assert res["count"] > 0
+    assert all(d["veg_type"] == "veg" for d in res["dishes"])

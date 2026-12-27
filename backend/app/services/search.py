@@ -492,6 +492,7 @@ def search_dishes(
     city: str | None = None,
     query: str | None = None,
     cuisine: str | None = None,
+    veg_only: bool | None = None,
     max_price: int | None = None,
     min_rating: float | None = None,
     min_spice: int | None = None,
@@ -513,6 +514,8 @@ def search_dishes(
         stmt = stmt.filter(func.lower(Restaurant.city) == target_city.lower())
     if cuisine and cuisine.strip():
         stmt = stmt.filter(Restaurant.cuisine.ilike(f"%{cuisine.strip()}%"))
+    if veg_only is True:
+        stmt = stmt.filter(Dish.veg_type == "veg")
     if max_price is not None:
         stmt = stmt.filter(Dish.price <= max_price)
     if min_rating is not None:

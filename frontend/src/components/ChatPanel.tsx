@@ -656,10 +656,10 @@ export default function ChatPanel({
 
                   {recs.length > 0 && (
                     <div className="inline-rec-grid" aria-label="Matching dishes">
-                      {recs.map((dish, idx) => (
+                      {recs.map((dish) => (
                         <div
                           key={dish.id}
-                          className={`inline-rec-card ${idx === 0 ? "inline-rec-featured" : ""}`}
+                          className="inline-rec-card"
                         >
                           <div className="inline-rec-top">
                             <DietMark vegType={dish.veg_type} size={13} />
