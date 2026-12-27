@@ -218,6 +218,48 @@ def test_ignored_higher_max_budget_adds_note_and_leaves_cart_unchanged_on_reject
     assert after["max_budget"] == 600
 
 
+def test_db_quantity_constraints_prevent_overflow(db_session: Session, make_user, fixed_now):
+    from sqlalchemy.exc import IntegrityError
+    from backend.app.models import CartItem, Order, OrderItem
+    from backend.app.services.commerce import get_or_create_cart
+
+    _u, profile, _t = make_user(diet="veg")
+    cart = get_or_create_cart(db_session, profile.user_id)
+
+    # Direct CartItem quantity > 99 rejected by DB CheckConstraint
+    db_session.add(CartItem(cart_id=cart.id, dish_id="D0005", quantity=100))
+    with pytest.raises(IntegrityError):
+        db_session.flush()
+    db_session.rollback()
+
+    # Direct OrderItem quantity > 99 or <= 0 rejected by DB CheckConstraint
+    order = Order(
+        user_id=profile.user_id,
+        restaurant_id="R001",
+        restaurant_name="Test",
+        items_snapshot=[],
+        total=0,
+        eta_minutes=15,
+    )
+    db_session.add(order)
+    db_session.flush()
+
+    db_session.add(
+        OrderItem(order_id=order.id, dish_id="D0005", dish_name="Idli", quantity=100, unit_price=100)
+    )
+    with pytest.raises(IntegrityError):
+        db_session.flush()
+    db_session.rollback()
+
+    # Service-level overflow (99 + 1) cleanly raises 400 INVALID_QUANTITY and leaves cart at 99
+    add_to_cart(db_session, profile, "D0005", 99, now=fixed_now)
+    with pytest.raises(CommerceError) as exc_info:
+        add_to_cart(db_session, profile, "D0005", 1, now=fixed_now)
+    assert exc_info.value.code == "INVALID_QUANTITY"
+    assert exc_info.value.status_code == 400
+    assert view_cart(db_session, profile, now=fixed_now)["items"][0]["quantity"] == 99
+
+
 def test_profile_default_budget_enforced_and_explicit_max_budget_replaces_then_tightens(
     db_session: Session, make_user, fixed_now
 ):

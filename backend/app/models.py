@@ -157,6 +157,7 @@ class CartItem(Base):
     __tablename__ = "cart_items"
     __table_args__ = (
         CheckConstraint("quantity > 0", name="ck_cart_items_quantity_pos"),
+        CheckConstraint("quantity <= 99", name="ck_cart_items_quantity_max"),
         UniqueConstraint("cart_id", "dish_id", name="uq_cart_items_cart_dish"),
     )
 
@@ -215,6 +216,10 @@ class Order(Base):
 
 class OrderItem(Base):
     __tablename__ = "order_items"
+    __table_args__ = (
+        CheckConstraint("quantity > 0", name="ck_order_items_quantity_pos"),
+        CheckConstraint("quantity <= 99", name="ck_order_items_quantity_max"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
     order_id: Mapped[str] = mapped_column(

@@ -9,6 +9,7 @@ import uuid
 from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.app.config import settings
@@ -525,8 +526,16 @@ def add_to_cart(
         index_elements=["cart_id", "dish_id"],
         set_={"quantity": CartItem.__table__.c.quantity + qty},
     )
-    db.execute(upsert_stmt)
-    db.flush()
+    try:
+        db.execute(upsert_stmt)
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise CommerceError(
+            code="INVALID_QUANTITY",
+            message=f"Total quantity for this dish cannot exceed {MAX_ITEM_QUANTITY}.",
+            status_code=400,
+        ) from exc
 
     row_after = (
         db.query(CartItem)
