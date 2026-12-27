@@ -44,10 +44,10 @@ All business and safety rules live once in a shared commerce service called iden
   - Mock/simulated checkout only — no real payment processing, real restaurants, or live GPS driver maps.
   - External MCP clients can call `preview_order` and `place_order` directly; the server cannot cryptographically prove an outside assistant asked its human user before placing.
   - Allergen checks rely on Twiggy's listed allergen metadata (`twiggy_genie_v1` has no ingredient lists or `"unknown"` marker; 875/3,000 dishes have `allergens: []`, treated as "no declared allergens" rather than certified allergen-free).
-- **Undecided / pending items:**
-  - Production hosting provider and Neon Postgres `DATABASE_URL` deployment not yet live.
-  - Live LLM eval results (`--mode llm`) not yet run (awaiting API key in `.env`).
-  - Whether `/mcp` (without trailing slash) should also be accepted directly alongside `/mcp/`.
+- **Completed since initial draft:**
+  - Production hosting and Postgres deployment live at https://twiggy-4mgf.onrender.com (with OAuth 2.1 + PKCE + DCR for ChatGPT and Claude.ai).
+  - Live LLM evaluation executed (`evals/llm_report.json`: 26/30, 86.7%, 0 diet/allergen/budget breaches).
+  - Bare `/mcp` (without trailing slash) accepted directly without redirect.
 
 ## Brand Commitments
 
@@ -58,9 +58,10 @@ All business and safety rules live once in a shared commerce service called iden
 
 - Seed dataset (`twiggy_genie_v1/`): 120 restaurants (`R001`–`R120`), 3,000 dishes (`D0001`–`D3000`), and 40 sample intents (`intents.json`), including 8 prompt-injection descriptions for safety testing.
 - Documentation: `README.md` and `ARCHITECTURE.md`.
-- Automated test suite: `tests/test_commerce.py`, `tests/test_mcp.py`, `tests/test_agent.py` (67 tests passing).
+- Automated test suite: `tests/` (**163 tests** passing, covering commerce, DB constraints, MCP, OAuth, agent, sessions, and deploy endpoints).
 - Deterministic eval report (`evals/latest_report.json`): 38/38 passing (30 dataset intents + 8 adversarial traps), 0 rule violations.
-- **Absences not to fabricate:** no live production URL, no live LLM eval benchmark table, no real user testimonials, and no real delivery fleet data.
+- Live LLM eval report (`evals/llm_report.json`): 26/30 (86.7%), 5 failed expectations across 4 intents (3 dataset gaps), 0 diet/allergen/budget breaches.
+- **Absences not to fabricate:** no real user testimonials and no real delivery fleet data.
 
 ## Product Principles
 

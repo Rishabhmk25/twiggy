@@ -32,7 +32,7 @@ Twiggy Genie is a safety-first food-ordering platform exposing three interfacesâ
                                        v
               +------------------------------------------------+
               |    SQLAlchemy 2.x (SQLite dev / Postgres prod) |
-              |    11 tables, integer INR, strict constraints  |
+              |    13 tables, integer INR, strict constraints  |
               +------------------------------------------------+
 ```
 
@@ -64,7 +64,7 @@ Every surface calls the same domain functions in `backend/app/services/commerce.
 
 Because business rules live in one place, a safety or billing invariant cannot be bypassed by switching from chat to REST or MCP.
 
-## Data Model (11 Tables)
+## Data Model (13 Tables)
 
 Defined in `backend/app/models.py` using SQLAlchemy 2.x declarative models:
 
@@ -76,11 +76,13 @@ Defined in `backend/app/models.py` using SQLAlchemy 2.x declarative models:
 | `restaurants` | Seeded restaurant catalog | String PK (`R001`..), `CheckConstraint("price_band >= 1 AND price_band <= 4")`, `open_hours` (`HH:MM-HH:MM`), `is_open` bool, `description` (never returned by search/menu) |
 | `dishes` | Menu items | String PK (`D0001`..), FK `restaurant_id -> restaurants.id` (CASCADE), `CheckConstraint("spice_level >= 0 AND spice_level <= 5")`, `price` (integer INR), `allergens` (JSON list), `jain_friendly` bool. **Intentionally no `UNIQUE(restaurant_id, name)`** because the seed dataset contains dishes with identical names across variants/records. |
 | `carts` | One active cart per user | UUID PK, unique indexed `user_id -> users.id`, optional `restaurant_id`, `max_budget` (int INR), `extra_allergens` (JSON list) |
-| `cart_items` | Line items in cart | UUID PK, FK `cart_id -> carts.id` (CASCADE), FK `dish_id -> dishes.id`, `CheckConstraint("quantity > 0")` |
+| `cart_items` | Line items in cart | UUID PK, FK `cart_id -> carts.id` (CASCADE), FK `dish_id -> dishes.id`, `CheckConstraint("quantity > 0")`, `CheckConstraint("quantity <= 99")` |
 | `previews` | Short-lived order confirmations | UUID PK (`confirmation_id`), FK `user_id -> users.id`, `cart_snapshot` (JSON), `total` (int INR), `eta_minutes`, `address`, `expires_at` (10-min TTL), `used` bool, `is_high_value` bool |
 | `orders` | Placed orders | UUID PK, FK `user_id -> users.id`, `items_snapshot` (JSON), `total` (int INR), `eta_minutes`, `address`, `placed_at`, `cancelled_at` |
-| `order_items` | Normalized order lines | UUID PK, FK `order_id -> orders.id` (CASCADE), `dish_id`, `dish_name`, `quantity`, `unit_price` (int INR) |
+| `order_items` | Normalized order lines | UUID PK, FK `order_id -> orders.id` (CASCADE), `dish_id`, `dish_name`, `quantity`, `unit_price` (int INR), `CheckConstraint("quantity > 0")`, `CheckConstraint("quantity <= 99")` |
 | `chat_messages` | Genie conversation history | UUID PK, FK `user_id -> users.id`, `role`, `content`, `tool_calls` (JSON, also stores `high_value_prompt` markers) |
+| `oauth_clients` | Dynamically registered OAuth public clients | Client ID PK, `redirect_uris`, client metadata (used only when `OAUTH_ENABLED=true`) |
+| `oauth_auth_codes` | Single-use OAuth 2.1 + PKCE auth codes | Hashed code, `client_id`, `user_id`, `redirect_uri`, `code_challenge`, `expires_at` (5-min TTL), atomic consumption |
 
 All currency values (`price`, `default_budget`, `max_budget`, `total`, `unit_price`) are stored and computed as **integers in INR** to avoid floating-point rounding drift.
 
@@ -100,7 +102,7 @@ All currency values (`price`, `default_budget`, `max_budget`, `total`, `unit_pri
    - Rejects missing, cross-user, already-used, or expired previews (`INVALID_CONFIRMATION`).
    - Re-validates the live cart (restaurant open, dish safety, budget).
    - Verifies exact snapshot equality for `restaurant_id`, sorted `(dish_id, quantity)` items, `total`, and delivery `address`.
-   - Atomically claims the preview with a conditional SQL `UPDATE previews SET used = true WHERE id = :id AND user_id = :uid AND used = false`, checking `rowcount == 1` to prevent double-spend/replay races.
+   - Atomically claims the preview with a conditional SQL `UPDATE previews SET used = true WHERE id = :id AND user_id = :uid AND used = false AND expires_at > :now`, checking `rowcount == 1` to prevent double-spend/replay races (including expiry).
 
 ### 2. Exact-Match Consent Gate (`place_order` Hidden from LLM)
 
@@ -171,7 +173,7 @@ The system prompt instructs Genie to search before asking, and only ask a single
 1. An external MCP client with a valid Bearer token can self-confirm by calling `preview_order` and `place_order` back-to-back without human consent (`TG-014`).
 2. Rate limiters (`eval_token_limiter`, `chat_user_limiter`) and the in-process `LLMScheduler` are per-process and reset on restart (`TG-019`).
 3. Dataset blind spots: safety checks trust the `veg_type`, `jain_friendly`, and `allergens` labels in the database; 875/3,000 dishes have `allergens: []` with no ingredient list or `"unknown"` marker (`TG-002`).
-4. Deliberately left unchanged: `TG-010` (409 on duplicate registration), `TG-015` (chat-only two-step high-value ritual; REST/MCP accept `confirm_high_value=true` in one explicit call), `TG-016` (`clear_cart` resets cart `max_budget`), `TG-020` (single-worker SQLite capacity ceiling), and `TG-023` (unpaginated list/search endpoints).
+4. Deliberately left unchanged: `TG-010` (409 on duplicate registration), `TG-015` (chat-only two-step high-value ritual; REST/MCP accept `confirm_high_value=true` in one explicit call), `TG-016` (`clear_cart` resets cart `max_budget`), `TG-020` (single-worker SQLite capacity ceiling), and `TG-023` (unpaginated REST list/search endpoints; MCP search/menu tools are paginated with default `limit=20`, max `50`).
 
 ### 7. Token Lifecycle, Rate Limits, Observability & Security Headers
 - **Tokens (`TG-005`):** Newly issued tokens carry a 30-day `expires_at` and support server-side revocation (`revoked_at`) via `POST /api/auth/revoke` (called on frontend sign-out). Legacy rows with `expires_at IS NULL` keep working.
