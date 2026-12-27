@@ -207,3 +207,48 @@ def test_trusted_proxy_cidr_parses_xff_right_to_left(monkeypatch):
     )
     assert get_client_ip(untrusted_req) == "203.0.113.5"  # type: ignore[arg-type]
 
+
+def test_last_used_at_throttled_to_five_minutes(auth_client: TestClient, auth_factory, monkeypatch):
+    from backend.app.services.auth import get_user_by_token, revoke_token
+
+    reg = auth_client.post(
+        "/api/eval/token",
+        json={"city": "Bengaluru", "diet": "veg", "allergens": []},
+    )
+    token = reg.json()["token"]
+    digest = hash_token(token)
+
+    with auth_factory() as db:
+        commits = 0
+        orig_commit = db.commit
+
+        def counting_commit():
+            nonlocal commits
+            commits += 1
+            return orig_commit()
+
+        monkeypatch.setattr(db, "commit", counting_commit)
+
+        # 1. First lookup (last_used_at is None) -> writes and commits
+        assert get_user_by_token(db, token) is not None
+        assert commits == 1
+        row = db.query(ApiToken).filter(ApiToken.token_hash == digest).one()
+        first_ts = row.last_used_at
+        assert first_ts is not None
+
+        # 2. Immediate second lookup (< 5 min old) -> no update, no commit
+        assert get_user_by_token(db, token) is not None
+        assert commits == 1
+        row = db.query(ApiToken).filter(ApiToken.token_hash == digest).one()
+        assert row.last_used_at == first_ts
+
+        # 3. Stale naive UTC timestamp (> 5 min old, like SQLite) -> updates and commits
+        row.last_used_at = (datetime.now(timezone.utc) - timedelta(minutes=6)).replace(tzinfo=None)
+        orig_commit()
+        assert get_user_by_token(db, token) is not None
+        assert commits == 2
+
+        # 4. Revocation is still enforced immediately even when last_used_at is fresh
+        revoke_token(db, token)
+        assert get_user_by_token(db, token) is None
+

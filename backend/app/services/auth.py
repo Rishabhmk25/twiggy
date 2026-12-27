@@ -240,8 +240,12 @@ def get_user_by_token(
     if user is None or profile is None:
         return None
 
-    token_row.last_used_at = now
-    db.commit()
+    if (
+        token_row.last_used_at is None
+        or (now - _ensure_utc(token_row.last_used_at)) > timedelta(minutes=5)
+    ):
+        token_row.last_used_at = now
+        db.commit()
     return user, profile
 
 
